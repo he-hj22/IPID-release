@@ -37,7 +37,7 @@ def seed64(*parts):
     return int(np.random.SeedSequence(parts).generate_state(1, "uint64")[0])
 
 
-def path(c, i):
+def path(c, i, *, burst=True, uniform=False):
     source = c["source_start"] + i
     prefix = [c["seed"], c["confirmation_stream"], c["rate"], source]
     period = c["on_T"] / c["duty"]
@@ -47,14 +47,18 @@ def path(c, i):
     gaps = rng.standard_exponential(n + 1).cumsum()
     times = gaps[:-1]
     times *= duration / gaps[-1]
-    start = np.floor(times / period) * period
-    times = start + (times - start) * c["duty"]
-    del start, gaps
+    if burst:
+        start = np.floor(times / period) * period
+        times = start + (times - start) * c["duty"]
+    del gaps
 
     m = c["destinations"]
     weights = 1 / np.arange(1, m + 1) ** c["zipf_alpha"]
     rng = np.random.default_rng([*prefix, 1])
-    keys = rng.choice(m, n, p=weights / weights.sum()).astype("u4")
+    if uniform:
+        keys = rng.integers(m, size=n, dtype="u4")
+    else:
+        keys = rng.choice(m, n, p=weights / weights.sum()).astype("u4")
     if not np.all(np.bincount(keys, minlength=m)):
         raise ValueError("expected all destinations on these frozen paths")
     seed = seed64(*prefix, 2)
