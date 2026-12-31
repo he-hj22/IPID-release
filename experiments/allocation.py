@@ -37,7 +37,7 @@ def seed64(*parts):
     return int(np.random.SeedSequence(parts).generate_state(1, "uint64")[0])
 
 
-def trial(c, i, paired):
+def path(c, i):
     source = c["source_start"] + i
     prefix = [c["seed"], c["confirmation_stream"], c["rate"], source]
     period = c["on_T"] / c["duty"]
@@ -58,6 +58,13 @@ def trial(c, i, paired):
     if not np.all(np.bincount(keys, minlength=m)):
         raise ValueError("expected all destinations on these frozen paths")
     seed = seed64(*prefix, 2)
+    return times, keys, seed
+
+
+def trial(c, i, paired):
+    times, keys, seed = path(c, i)
+    n, m = len(times), c["destinations"]
+    source = c["source_start"] + i
     derived = seed64(c["seed"], c["allocator_stream"], seed)
     full = c["baseline_ticks_per_time"]
     guard, rem = divmod(full, c["target_predecessors"] + 1)

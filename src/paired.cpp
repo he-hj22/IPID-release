@@ -19,7 +19,8 @@ uint64_t conflicts(size_t n, const double *t, const uint32_t *keys,
 
 py::tuple paired(Array<double> time, Array<uint32_t> keys, uint64_t seed,
                  uint64_t allocator_seed, uint32_t buckets, uint32_t domain,
-                 uint32_t groups, uint32_t block, uint32_t full, uint32_t guard) {
+                 uint32_t groups, uint32_t block, uint32_t full, uint32_t guard,
+                 bool ids_only) {
   if (!buckets || !domain || !full || time.ndim() != 1 || keys.ndim() != 1 ||
       time.size() != keys.size() || !time.size() || time.size() > INT32_MAX)
     throw std::invalid_argument("invalid path or allocation parameters");
@@ -44,10 +45,23 @@ py::tuple paired(Array<double> time, Array<uint32_t> keys, uint64_t seed,
     ticks[i] = static_cast<int64_t>(tick);
     ids[i] = next_bucket(table[mapping[k[i]]], ticks[i], rng);
   }
+  if (ids_only)
+    return py::make_tuple(py::array_t<uint16_t>(n, ids.data()));
   const auto b = conflicts(n, t, k, ids.data());
   distance_clock::assign(n, ticks.data(), k, ids.data(), allocator_seed,
                          buckets * sizeof(Bucket), groups, block, full, guard);
   return py::make_tuple(b, conflicts(n, t, k, ids.data()));
 }
 
-PYBIND11_MODULE(_paired, m) { m.def("paired", &paired); }
+PYBIND11_MODULE(_paired, m) {
+  m.def("paired", [](Array<double> time, Array<uint32_t> keys, uint64_t seed,
+                     uint64_t allocator_seed, uint32_t buckets, uint32_t domain,
+                     uint32_t groups, uint32_t block, uint32_t full, uint32_t guard) {
+    return paired(time, keys, seed, allocator_seed, buckets, domain, groups,
+                  block, full, guard, false);
+  });
+  m.def("paired", [](Array<double> time, Array<uint32_t> keys, uint64_t seed,
+                     uint32_t buckets, uint32_t domain, uint32_t full) {
+    return paired(time, keys, seed, 0, buckets, domain, 0, 0, full, 0, true);
+  });
+}

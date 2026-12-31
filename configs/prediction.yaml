@@ -1,0 +1,6 @@
+# Override only the path stream and offset of the common S1 experiment.
+confirmation_stream: 32
+source_start: 0
+relabel_stream: 65
+marginal_mass: 1.0
+context_mass: 32.0
