@@ -1,36 +1,50 @@
-# 研究正文
+# 从编号耗尽到减少冲突
 
-[完整排版报告](../reports/paper/research-report.pdf) · [摘要](../reports/summary/executive-summary.pdf) · [补充材料](../reports/supplementary/supplementary-material.pdf)
+[完整报告](../reports/paper/research-report.pdf) · [术语与符号](terminology.md) · [技术附录](README.md) · [重跑最终实验](../reproduction/README.md)
 
-- [研究问题与主要贡献](introduction.md)
-- [编号机制与研究背景](background.md)
-- [正确性、可预测性与统计单位](methodology.md)
-- [输入、批次和评估协议](experimental-setup.md)
+IPv4 分片依靠标识字段（IPID）关联到原始报文。这个字段只有 16 位。同一源地址用同一协议向同一目的地址发送报文时，最多可连续分配 65,536 个不同编号。流量集中在短时间内，旧编号仍在观察窗口里，新报文就可能用到相同编号。
 
-- [E01　泊松快照与基线](traffic/baseline.md)
-- [E02　突发强度与持续时间](traffic/burstiness.md)
-- [E03　目的分布偏斜](traffic/destination-skew.md)
-- [E04　MAWI时序回放](traffic/trace-replay.md)
-- [E05　重抽时点与共同位置](traffic/timing.md)
-- [E06　通信组成与局部性](traffic/composition.md)
-- [E07　桶共享与映射敏感性](traffic/bucket-sharing.md)
-- [E08　编号容量下界](traffic/capacity-bound.md)
-- [E09　固定双射重标](predictability/relabeling.md)
-- [E10　模型正负对照](predictability/synthetic-controls.md)
-- [E11　留出预测评价](predictability/prediction-models.md)
-- [E12　全量重标穷举](predictability/exhaustive-analysis.md)
-- [E13　起点与信息量](predictability/information-theory.md)
-- [E14　热点隔离](allocation/hotspot-isolation.md)
-- [E15　机制消融](allocation/ablation.md)
-- [E16　分组复用调度](allocation/reuse-scheduling.md)
-- [E17　短间隔保护](allocation/protection-bound.md)
-- [E18　粗时钟估计](allocation/clock-estimation.md)
-- [E19　包序差复用调度](allocation/pdrs.md)
-- [E20　最终预留检验](allocation/evaluation.md)
-- [E21　分目的代价与计时](allocation/destination-effects.md)
-- [每包计算成本](allocation/performance.md)
+我们把窗口内有同源、同目的、同协议且同号前驱的报文计为一个**潜在冲突包**。即使有三个这样的前驱，也只计一包。用这个数量除以全部报文数，就得到本文的主指标。它描述仿真中的编号复用，实际重组是否失败还取决于分片和到达情况。
 
-- [设计启示与可迁移范围](discussion.md)
-- [边界、反例与未解决的问题](limitations.md)
-- [结论](conclusion.md)
-- [参考资料与研究证据](references.md)
+## 1. 热点自己就能用完编号
+
+先固定总流量，让报文均匀发往 1,024 个目的。在最高速的长突发场景中，分桶算法没有出现潜在冲突。再把同样规模的流量集中到少数热门目的，潜在冲突率升至 **14.96806%**。
+
+分桶算法让多个目的共用计数器，直觉上可以给每个目的单独分配计数器。但这样做后，冲突率仍有 **14.97872%**。最忙的目的靠自身流量就足以让计数器绕回起点。进一步计算发现，这批流量在允许任意分配时的离线下界为 **9.97878%**。这给出了继续研究分配顺序的理由，也说明无法指望消除全部冲突。
+
+相关证据见[目的分布对照](traffic/destination-skew.md)、[独占计数器与下界](traffic/capacity-bound.md)。[MAWI 回放](traffic/trace-replay.md)仅借用链路记录中的时点和匿名通信类别，三个片段在原时点均未观察到分桶冲突。下文的高冲突率来自受控合成场景。
+
+## 2. 先分清编号是否重复和编号能否预测
+
+设连续三个编号为 1、2、1。按固定的一一映射改成 8、5、8，第一包与第三包仍然同号，但相邻编号的差已经改变。依靠这些差值做预测的模型，成绩也可能跟着改变。
+
+在原批合成数据中，固定换号使最常见增量的预测命中率从 91.95% 降至 27.17%，每个包的冲突标记却完全相同。换成利用最近两次增量的模型，换号后的命中率又达到 88.98%。因此，下面直接按冲突包数评价分配方法，单独报告预测结果。
+
+相关证据见[固定换号](predictability/relabeling.md)、[模型对照](predictability/prediction-models.md)和[穷举反例](predictability/exhaustive-analysis.md)。
+
+## 3. 给下一个报文留出可用编号
+
+假设只有 A、B 两个编号，窗口为 1 秒。A 和 B 上次分别用在第 0 秒和第 0.3 秒。第 0.7 秒来了一包，两个编号都在窗口内，这一包必然冲突。现在考虑第 1.1 秒到来的下一包。
+
+|第 0.7 秒的选择|第 1.1 秒的局面|两个新报文中的冲突包数|
+|---|---|---|
+|先用闲置更久的 A|A 在 0.7 秒用过，B 在 0.3 秒用过，都还在窗口内|2|
+|先用 B|A 上次使用已过去 1.1 秒，可以分配给下一包|1|
+
+这个例子说明，保留即将离开窗口的编号能让下一包获益。实际算法把 65,536 个编号分成 32 组。由于时钟较粗，包序差复用调度（PDRS，记作 Jφ）结合桶内已发出的报文数和近期发送速率，估计各组闲置了多久。优先使用尚未用过或估计已过窗的组。必须提前复用时，在满足目标间隔的组里选最近用完的一组，给更老的组留出过窗时间。没有合格组时才选最老的组。
+
+设计过程见[热点隔离的局限](allocation/hotspot-isolation.md)、[分组调度](allocation/reuse-scheduling.md)、[粗时钟误差](allocation/clock-estimation.md)和[PDRS 选组规则](allocation/pdrs.md)。
+
+## 4. 在新流量上衡量收益与代价
+
+冻结规则后，我们生成了 32 条新的偏斜长突发流量序列。每条序列称为一条路径。让分桶基线 B 和 PDRS 处理完全相同的报文，逐条计算差值，再对 32 个差值取平均。两种方法都用 16 KiB 分配表和相同的时钟刻度。
+
+[最终实验 E20](allocation/evaluation.md)中，平均潜在冲突率从 **14.96588% 降到 12.69960%**。每条路径平均少 118,819 个冲突包。这里的基线来自新路径，计算差值时不能混用第一节的原批结果。
+
+[按目的拆分](allocation/destination-effects.md)后，最忙的两个目的合计平均少了 126,319 个冲突包，其他目的合计多了约 7,500 个。另有一条路径上的同号对数上升。[单线程仿真耗时](allocation/performance.md)从每包 6.35 纳秒增至 34.85 纳秒。这些代价限制了结论的适用范围。
+
+## 继续阅读与复现
+
+[研究背景](background.md)和[指标定义](methodology.md)解释协议边界与统计口径。[实验设计](experimental-setup.md)说明样本划分。[全部实验](../experiments/README.md)按编号链接每一章、配置和原表。进一步讨论见[设计启示](discussion.md)、[局限](limitations.md)、[结论](conclusion.md)和[参考资料](references.md)。
+
+要亲自对照上面的结果，从[复现手册](../reproduction/README.md)中的 E20 开始。一次试次能看到两种方法在同一路径上的差异，完整的 32 条路径才能对应报告的平均降幅。
