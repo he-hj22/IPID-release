@@ -1,0 +1,13 @@
+source_row,rate,mode,dist,method,conflict
+86,65536,onoff_heavy_long,uniform,global_inc,0.014030975103378297
+87,65536,onoff_heavy_long,uniform,linux_per_bucket,0.0
+88,65536,onoff_heavy_long,uniform,prng_queue,0.014411664009094239
+89,65536,onoff_heavy_long,zipf(alpha=1.0),global_inc,0.2278295814990997
+90,65536,onoff_heavy_long,zipf(alpha=1.0),linux_per_bucket,0.14968059659004213
+91,65536,onoff_heavy_long,zipf(alpha=1.0),prng_queue,0.22919191122055055
+92,65536,poisson,uniform,global_inc,0.0004819154739379883
+93,65536,poisson,uniform,linux_per_bucket,0.0
+94,65536,poisson,uniform,prng_queue,0.0008564233779907227
+95,65536,poisson,zipf(alpha=1.0),global_inc,0.014400857686996461
+96,65536,poisson,zipf(alpha=1.0),linux_per_bucket,0.0
+97,65536,poisson,zipf(alpha=1.0),prng_queue,0.024758595228195193
