@@ -1,0 +1,4 @@
+batch,rank,arm,control,metric,trials,nonzero,mean,lo,hi,interval,any_run_upper95,minimum,maximum,median,negative,positive,zero
+last,first,Jphi,B,collisions,32,32,-12284.59375,-14056.44940518687,-10512.73809481313,paired_t95,,-16360.0,-1299.0,-14192.0,32,0,0
+last,second,Jphi,B,collisions,32,32,-114034.40625,-115295.77415492987,-112773.03834507013,paired_t95,,-118517.0,-101607.0,-115011.0,32,0,0
+last,rest,Jphi,B,collisions,32,32,7500.46875,546.9043326449864,14454.033167355014,paired_t95,,-4588.0,94606.0,90.5,5,27,0

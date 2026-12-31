@@ -1,0 +1,9 @@
+model,metric,trials,nonzero,mean,lo,hi,interval,any_run_upper95
+U,B_minus_L_hit,32,32,0.5494563908654665,0.546509988568275,0.552402793162658,paired_t95,
+U,L_minus_B_loss,32,32,2.0168452581301333,2.0092565729238308,2.024433943336436,paired_t95,
+U,hit_reversed,32,0,0.0,,,unobserved_tail_unknown,0.08936819898626477
+U,loss_reversed,32,0,0.0,,,unobserved_tail_unknown,0.08936819898626477
+Joint,B_minus_L_hit,32,32,0.03908334439553422,0.03881633085680287,0.03935035793426558,paired_t95,
+Joint,L_minus_B_loss,32,32,0.18393029511672432,0.181685430636365,0.18617515959708364,paired_t95,
+Joint,hit_reversed,32,0,0.0,,,unobserved_tail_unknown,0.08936819898626477
+Joint,loss_reversed,32,0,0.0,,,unobserved_tail_unknown,0.08936819898626477
