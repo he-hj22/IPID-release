@@ -156,7 +156,9 @@ def main():
     parser.add_argument("archives", type=Path, nargs="+")
     parser.add_argument("--out", type=Path, default=ROOT / "data/processed/mawi")
     args = parser.parse_args()
-    config = yaml.safe_load((ROOT / "configs/traffic/E04.yaml").read_bytes())
+    config = yaml.safe_load((ROOT / "configs/datasets.yaml").read_bytes())
+    config.update(yaml.safe_load((ROOT / "configs/metrics.yaml").read_bytes()))
+    config.update(yaml.safe_load((ROOT / "configs/traffic/E04.yaml").read_bytes()))
     args.out.mkdir(parents=True, exist_ok=True)
     for archive in args.archives:
         print(json.dumps(clean(archive, args.out, config), default=lambda x: x.item()))

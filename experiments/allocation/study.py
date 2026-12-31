@@ -199,10 +199,10 @@ def spacing(c, w):
             )
 
 
-def measure(c, w, ids, events):
+def measure(c, w, ids, events, *, score=False):
     engine = native()
     history = engine.audit_history_us if w.trace else engine.audit_history
-    flags, inc, _, previous = history(w.t, w.keys, ids, w.window, w.dt)
+    flags, inc, pair, previous = history(w.t, w.keys, ids, w.window, w.dt)
     cut = len(inc) // 2
     train = inc[:cut]
     valid_train = train[train >= 0]
@@ -226,7 +226,23 @@ def measure(c, w, ids, events):
             evictions=int(np.count_nonzero(events & 4)),
             conflict_tt_th_ht_hh=np.bincount(tier, minlength=4).tolist(),
         )
-    del previous, inc, train, valid_train, _
+    del previous, train, valid_train
+    predictions = []
+    if score:
+        # Use the actual assigned IDs and the same within-half predecessors as
+        # the old mode, so conditional models retain all cold-start positions.
+        from src.models.evaluation import scores
+
+        for row in scores(c, inc, pair):
+            predictions.append(
+                dict(
+                    **row,
+                    coverage=row["test_n"] / row["positions"],
+                    old_hits=record["test_hits"],
+                    collisions=record["collisions"],
+                )
+            )
+    del inc, pair
     short = c["short_window_fraction"] * w.window
     target = w.window / (c["target_predecessors"] + 1)
     if w.trace:
@@ -257,7 +273,7 @@ def measure(c, w, ids, events):
             dict(test_n=int(valid[a:b].sum()), test_hits=int(hits[a:b].sum()))
             for a, b in zip(boundaries[:-1], boundaries[1:])
         ]
-    return record, flags, prior
+    return record, flags, prior, predictions
 
 
 def timing(c, w, trial):
@@ -311,7 +327,9 @@ def execute(experiment, c, trial, out):
                 for row in timing(c, w, trial):
                     emit("timing", **row)
             for arm, ids, events in allocations(c, w):
-                rec, flags, prior = measure(c, w, ids, events)
+                rec, flags, prior, predictions = measure(
+                    c, w, ids, events, score=arm in c.get("score_arms", ())
+                )
                 if arm == "B":
                     base = flags
                 else:
@@ -330,5 +348,7 @@ def execute(experiment, c, trial, out):
                         .tolist(),
                     )
                 emit("allocation", arm=arm, **rec)
+                for row in predictions:
+                    emit("prediction", arm=arm, **row)
                 del ids, flags, prior
             stream.flush()

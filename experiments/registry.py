@@ -10,7 +10,8 @@ with Path("reproduction/experiment-index.csv").open(encoding="utf8") as f:
 def config(row):
     folder = Path(row["config"]).parent
     merged = {}
-    for p in [Path("configs/experiment.yaml"), folder / "common.yaml", Path(row["config"])]:
+    shared = [Path("configs") / (s + ".yaml") for s in ("algorithms", "workloads", "metrics", "seeds", "datasets", "experiment")]
+    for p in [*shared, folder / "common.yaml", Path(row["config"])]:
         if p.name == "common.yaml" and not p.exists():
             continue
         merged.update(yaml.safe_load(p.read_text()) or {})

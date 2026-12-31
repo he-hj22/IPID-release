@@ -1,5 +1,14 @@
 # Distance-based scheduling across clock phases
-cases: [S1, S2]
-batches: [main, confirm, next]
-arms: [B, J, Jphi]
-trace_dates: ['200701011400']
+cases:
+- S1
+- S2
+batches:
+- main
+- confirm
+- next
+arms:
+- B
+- J
+- Jphi
+trace_dates:
+- '200701011400'

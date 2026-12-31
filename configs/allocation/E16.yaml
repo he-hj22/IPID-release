@@ -1,5 +1,19 @@
 # Reuse order and baseline clock controls
-cases: [S1, S2]
-batches: [main, confirm]
-arms: [B, P, C, Q, R, G, D, F, Bf]
-trace_dates: ['200701011400']
+cases:
+- S1
+- S2
+batches:
+- main
+- confirm
+arms:
+- B
+- P
+- C
+- Q
+- R
+- G
+- D
+- F
+- Bf
+trace_dates:
+- '200701011400'

@@ -1,6 +1,24 @@
 # Per-destination burden and paired local timing
-cases: [S1]
-batches: [next, last]
-arms: [B, R, D, J, Jphi]
+cases:
+- S1
+batches:
+- next
+- last
+arms:
+- B
+- R
+- D
+- J
+- Jphi
 trace_dates: []
-timing_arms: [B, D, E, Ephi, J, Jphi, E_ticks, Ephi_ticks, J_ticks, Jphi_ticks]
+timing_arms:
+- B
+- D
+- E
+- Ephi
+- J
+- Jphi
+- E_ticks
+- Ephi_ticks
+- J_ticks
+- Jphi_ticks

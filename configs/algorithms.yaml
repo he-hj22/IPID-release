@@ -1,0 +1,13 @@
+prng_reserved_k: 8192
+algorithms:
+- global_inc
+- linux_per_bucket
+- prng_queue
+hot_entries: 128
+ways: 4
+admission_denominator: 64
+idle_windows: 1
+groups: 32
+block_ids: 8
+per_bucket_main_r: 2048
+target_predecessors: 2

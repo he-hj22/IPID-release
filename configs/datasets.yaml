@@ -1,0 +1,9 @@
+trace_hz: 1000
+span_s: 900
+protocols:
+- 1
+- 17
+source_count: 4
+mawi_min_packets: 100000
+blocks: 10
+local_block_s: 30

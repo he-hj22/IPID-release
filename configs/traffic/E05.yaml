@@ -1,15 +1,4 @@
-algorithms:
-- global_inc
-- linux_per_bucket
-- prng_queue
-prng_reserved_k: 8192
-trace_security_dt: 0.1
-trace_t_reasm: 30
-trace_hz: 1000
-span_s: 900
-blocks: 10
 control_stream: 62
-local_block_s: 30
 trace_groups:
 - A
 - D

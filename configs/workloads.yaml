@@ -1,0 +1,35 @@
+exp3a_arrival_modes:
+  poisson:
+    duty: 1.0
+    on_T: null
+  onoff_mild_long:
+    duty: 0.25
+    on_T: 2.0
+  onoff_heavy_short:
+    duty: 0.05
+    on_T: 0.1
+  onoff_heavy_long:
+    duty: 0.05
+    on_T: 2.0
+exp3b_num_destinations_M: 1024
+exp3b_dest_distributions:
+- uniform
+- zipf(alpha=1.0)
+exp3b_heavy_burst_mode: onoff_heavy_long
+min_cycles: 2
+min_events: 32768
+rate_grid_lambda:
+- 1
+- 16
+- 256
+- 1024
+- 4096
+- 8448
+- 16384
+- 65536
+rate: 65536
+cycles: 2
+on_T: 2
+duty: 0.05
+destinations: 1024
+zipf_alpha: 1.0

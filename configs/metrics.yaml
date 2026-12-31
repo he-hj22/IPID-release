@@ -1,0 +1,6 @@
+marginal_mass: 1.0
+context_mass: 32.0
+trace_security_dt: 0.1
+trace_t_reasm: 30
+short_window_fraction: 0.1
+baseline_ticks_per_time: 3

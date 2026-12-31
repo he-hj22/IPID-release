@@ -72,8 +72,8 @@ def replay(c, out):
 
 
 def run(config, trial, out):
-    if config.get("trace") and trial == 0:
-        replay(config, out)
+    if config.get("trace"):
+        return replay(config, out)
     with (out / "synthetic.jsonl").open("x") as file:
         for case in ("S1", "S2"):
             t, keys, seed, pi, labels = synthetic(config, trial, case, "BLPC")

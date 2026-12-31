@@ -1,5 +1,17 @@
 # Clock quantization and within-bin packet counts
-cases: [S1, S2]
-batches: [main, confirm, next]
-arms: [B, D, F, Fphi, E, Ephi]
-trace_dates: ['200701011400']
+cases:
+- S1
+- S2
+batches:
+- main
+- confirm
+- next
+arms:
+- B
+- D
+- F
+- Fphi
+- E
+- Ephi
+trace_dates:
+- '200701011400'

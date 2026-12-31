@@ -1,4 +1,3 @@
-on_T: 2
 forced_shares:
 - 0.6
 - 0.4
@@ -8,7 +7,6 @@ combined_offered_per_id:
 - 2.2
 - 3.2
 seed_stream: 61
-short_window_fraction: 0.1
 map_stream: 69
 maps_per_batch: 2048
 conditioned_keys: 4

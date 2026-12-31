@@ -1,5 +1,4 @@
-table,source,rows
-burst,results/exp3a/trials.csv,384
-skew,results/exp3b/trials.csv,192
-prediction,results_round3/20261226T020337Z-f342f2a-synthetic/trials.csv,512
-allocation,results_round5/20261226T094814Z-6bee4c0-fresh/trials.csv,160
+date,archive,processed,selected,group
+2007-01-01,200701011400.dump.gz,200701011400.npz,224045,S3
+2007-01-09,200701091400.dump.gz,200701091400.npz,259349,additional
+2008-04-09,200804091400.dump.gz,200804091400.npz,1163182,additional

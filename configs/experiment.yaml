@@ -1,17 +1,4 @@
 # Independent final S1 sample. Time unit = one reassembly window.
-seed: 20261220
 confirmation_stream: 84
-allocator_stream: 83
 source_start: 64
 synthetic_trials: 32
-rate: 65536
-cycles: 2
-on_T: 2
-duty: 0.05
-destinations: 1024
-zipf_alpha: 1.0
-baseline_ticks_per_time: 3
-per_bucket_main_r: 2048
-groups: 32
-block_ids: 8
-target_predecessors: 2

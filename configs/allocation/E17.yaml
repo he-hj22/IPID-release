@@ -1,5 +1,10 @@
 # Per-key spacing minima and infeasibility
-cases: [S1]
-batches: [main, confirm, next, last]
+cases:
+- S1
+batches:
+- main
+- confirm
+- next
+- last
 arms: []
 trace_dates: []

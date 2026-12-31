@@ -1,5 +1,14 @@
 # Hotspot admission and counter handoff
-cases: [S1, S2]
-batches: [main]
-arms: [B, P, C]
-trace_dates: ['200701011400', '200701091400', '200804091400']
+cases:
+- S1
+- S2
+batches:
+- main
+arms:
+- B
+- P
+- C
+trace_dates:
+- '200701011400'
+- '200701091400'
+- '200804091400'

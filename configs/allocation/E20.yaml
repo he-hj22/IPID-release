@@ -1,5 +1,22 @@
 # Final held-out comparison
-cases: [S1, S2]
-batches: [last]
-arms: [B, P, C, Q, R, D, F, E, Fphi, Ephi, J, Jphi]
+cases:
+- S1
+- S2
+batches:
+- last
+arms:
+- B
+- P
+- C
+- Q
+- R
+- D
+- F
+- E
+- Fphi
+- Ephi
+- J
+- Jphi
 trace_dates: []
+# Frozen U/Lag/Add/Joint tables, same smoothing as E11.
+score_arms: [B, J, Jphi]
