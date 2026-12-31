@@ -1,6 +1,0 @@
-table,original_path
-traffic.csv,results/exp3b/summary.csv
-timing.csv,results/round2/timing/common.csv
-predictability.csv,results_round3/20261226T022606Z-3f546d4-report/synthetic.csv
-allocation.csv,results_round5/20261226T101141Z-de54159-distancefigures/differences.csv
-destinations.csv,results_round5/20261226T101806Z-00002bf-keyeffects/paths.csv
