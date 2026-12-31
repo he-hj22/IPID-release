@@ -1,0 +1,5 @@
+# Coupled ablations and fixed bijective relabeling
+cases: [S1, S2]
+batches: [main]
+arms: [B, M, T, I, S, H, P, C, L]
+trace_dates: ['200701011400', '200701091400', '200804091400']

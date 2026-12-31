@@ -1,0 +1,17 @@
+# Synthetic traces use T = 1. The final source offset and stream come
+# from experiment.yaml. The earlier samples have separate offsets.
+main_stream: 32
+coupling_stream: 64
+relabel_stream: 65
+prng_reserved_k: 8192
+short_window_fraction: 0.1
+ticks_per_T: 240
+hot_entries: 128
+ways: 4
+admission_denominator: 64
+idle_windows: 1
+trace_window_us: 30000000
+trace_dt_us: 100000
+trace_hz: 1000
+trace_blocks: 10
+trace_span_us: 900000000

@@ -1,0 +1,5 @@
+# Final held-out comparison
+cases: [S1, S2]
+batches: [last]
+arms: [B, P, C, Q, R, D, F, E, Fphi, Ephi, J, Jphi]
+trace_dates: []
