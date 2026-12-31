@@ -1,0 +1,26 @@
+algorithms:
+- global_inc
+- linux_per_bucket
+- prng_queue
+prng_reserved_k: 8192
+trace_security_dt: 0.1
+trace_t_reasm: 30
+trace_hz: 1000
+span_s: 900
+blocks: 10
+control_stream: 62
+local_block_s: 30
+trace_groups:
+- A
+- B
+- C
+common_pairs: []
+protocols:
+- 1
+- 17
+source_count: 4
+mawi_min_packets: 100000
+archives:
+  200804091400.dump.gz: 446e6c5acdaabf2c80a780d88a5f1d86da37451fb9fe9137148c0317b160925c
+  200701011400.dump.gz: 4f9da57b09568d1c0a86986b97bc892f79981ec79a81eb5c0fde70dde0c6c424
+  200701091400.dump.gz: b1709e573468524563f3263c5f3146bba7fd82a99c6849ccc8ca889b8da53a39
