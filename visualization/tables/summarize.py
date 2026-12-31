@@ -7,12 +7,23 @@ from math import sqrt
 
 from scipy.stats import t
 
-BASE = Path(__file__).resolve().parents[1] / "data" / "trials"
+from zipfile import ZipFile
+from io import TextIOWrapper
+
+BASE = Path(__file__).resolve().parents[2] / "results"
+INPUTS = {
+    "burst": ("E02", "exp3a/trials.csv", lambda r: r["rate"]=="65536"),
+    "skew": ("E03", "exp3b/trials.csv", lambda r: r["rate"]=="65536" and r["mode"]=="onoff_heavy_long"),
+    "prediction": ("E11", "synthetic/trials.csv", lambda r: r["order"]=="original" and r["model"] in ("U","Joint")),
+    "allocation": ("E20", "fresh/trials.csv", lambda r: r["case"]=="S1" and r["arm"] in ("B","P","C","R","Jphi")),
+}
 
 
 def trials(name):
-    with (BASE / f"{name}.csv").open() as source:
-        yield from csv.DictReader(source)
+    eid, member, keep = INPUTS[name]
+    with ZipFile(next(BASE.glob(f"*/{eid}_*/data.zip"))) as z:
+        with z.open(member) as stream:
+            yield from filter(keep, csv.DictReader(TextIOWrapper(stream, encoding="utf8")))
 
 
 def grouped(name, fields, numerator, denominator):
@@ -36,7 +47,7 @@ def allocation():
           f"  improved {sum(x > 0 for x in delta)}/{n}")
 
 
-if __name__ == "__main__":
+def summarize():
     print("RQ1  conflict / all packets")
     for table in ("burst", "skew"):
         grouped(table, ["dist", "mode", "method"], "collisions", "n")

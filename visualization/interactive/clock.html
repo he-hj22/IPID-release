@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>IPID · 时序 时钟起点与冲突率</title>
+<style>
+:root{color-scheme:light;--ink:#14334a;--blue:#175f90;--green:#006e60;--muted:#476176;--line:#d6e3ea;--orange:#a6461c;--wash:#eef7f5}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8fa;font:16px/1.6 system-ui,"Droid Sans Fallback","Microsoft Yahei",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+main{max-width:1210px;margin:auto;padding:28px 35px}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border-bottom:1px solid var(--line);padding-bottom:13px}
+strong,h1,h2,h3,p{margin:0}
+.wordmark{font-weight:750;letter-spacing:.14em;font-size:13px;color:var(--green)}
+small,.small{color:var(--muted);font-size:14px}
+h1{font-size:clamp(24px,3vw,36px);line-height:1.3;margin:20px 0 6px;letter-spacing:-.02em}
+h2{font-size:19px;line-height:1.4}
+h3{font-size:16px}
+button,select{font:inherit;font-size:14px;min-height:38px;background:white;color:var(--ink);border:1px solid #b7cbd6;padding:6px 12px;border-radius:7px;cursor:pointer}
+button:hover,select:hover{border-color:var(--green)}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #bd5c22;outline-offset:3px}
+button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+.toggles{display:flex;gap:5px;flex-wrap:wrap}
+.strip{margin-top:20px;display:grid;grid-template-columns:repeat(4,1fr);border-top:3px solid var(--green);background:white;border-radius:3px}
+.stat{padding:14px 20px}
+.stat+.stat{border-left:1px solid var(--line)}
+.stat strong{display:block;font-size:25px;line-height:1.35}
+.green{color:var(--green)}
+.bad{color:var(--orange)}
+.grid{display:grid;grid-template-columns:1.16fr 1fr;gap:16px;margin-top:16px}
+.panel{background:white;border:1px solid var(--line);border-radius:10px;padding:19px 23px;min-width:0}
+.panel>h2{margin-bottom:5px}
+.plot{display:block;width:100%;margin:15px 0 2px;overflow:visible}
+.plot text{font-size:13px;fill:var(--muted)}
+.dot{fill:var(--blue);fill-opacity:.68;stroke:white;stroke-width:1.1;cursor:pointer}
+.dot:hover,.active{fill:var(--orange);fill-opacity:1}
+.controls{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:14px}
+.path{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;margin:12px 0 11px}
+th,td{padding:6px 7px;border-bottom:1px solid var(--line);text-align:right;font-size:14px;white-space:nowrap}
+th{font-weight:500;color:var(--muted)}
+td:first-child,th:first-child{text-align:left}
+.focus{background:var(--wash);font-weight:700;color:var(--green)}
+.notice{border-left:3px solid var(--green);background:var(--wash);padding:11px 14px;margin:14px 0 9px;color:var(--green)}
+.caption{font-size:13px;color:var(--muted);line-height:1.6}
+.ideal{margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center}
+.ideal p{margin:9px 0;font-size:15px}
+.ideal svg{margin:10px 0 0}
+.foot{margin:20px 0;color:var(--muted);line-height:1.7;font-size:14px}
+@media(max-width:870px){main{padding:18px}.grid,.ideal{grid-template-columns:1fr}.ideal{gap:8px}.stat{padding:10px}.stat strong{font-size:21px}.small,small{font-size:13px}.plot text{font-size:16px}}
+@media(max-width:625px){main{padding:13px}.panel{padding:16px 12px}.strip{grid-template-columns:1fr 1fr}.stat:nth-child(3){border-left:0}.stat:nth-child(n+3){border-top:1px solid var(--line)}.controls{gap:4px}.controls>*{font-size:13px;padding:5px 7px}th,td{font-size:13px;padding:5px 3px}.plot text{font-size:19px}.caption{font-size:13px}h2{font-size:17px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="wordmark">IPID &nbsp; / &nbsp; E18 &nbsp; • &nbsp; 时钟追加检验</div><div id="tabs" class="toggles" role="group" aria-label="选择批次"></div></header>
+<h1>时钟格界改变了多少收益？</h1>
+<p class="small">同一条 S1 报文流，每 T 只有三个刻度。E 按上一刻度的包数估计当前进度。Eφ 只改时钟起点，与原分桶 B 的格界对齐。</p>
+<section class="strip" aria-label="本批平均冲突率" id="means"></section>
+<div class="grid">
+<section class="panel"><h2>切换时钟起点后，每条路径多了多少冲突？</h2>
+<p class="small">纵轴为 Eφ 减 E 的冲突率，单位为百分点。正值表示冲突增加。</p>
+<svg viewBox="0 0 540 274" id="dots" class="plot" role="img" aria-label="相位与冲突率差的散点图，另可使用下方选择器"></svg>
+<p class="caption" style="text-align:center">横轴为 B 的初相位，占一个刻度的比例</p>
+<div class="controls"><button type="button" id="prev">← 上一点</button><select id="choice" aria-label="按初相位排序的实际试次"></select><button type="button" id="next">下一点 →</button></div>
+<p class="caption" style="margin-top:13px">点击圆点或使用选择器。每个点对应一条路径的一次配对，两条路径之间的差别还受流量和映射影响。左、右键可沿相位顺序切换。</p>
+</section>
+<section class="panel" aria-live="polite">
+<div class="path"><h2 id="selection"></h2><small id="n"></small></div>
+<table><thead><tr><th>分配方法</th><th>冲突率</th><th>比 B 少冲突的包</th></tr></thead><tbody id="list"></tbody></table>
+<h3 id="heading"></h3>
+<table><thead><tr><th>第一热键</th><th>第二热键</th><th>其余键</th></tr></thead><tbody id="rank"></tbody></table>
+<div class="notice" id="evidence"></div>
+<p class="caption" id="pairs"></p>
+</section>
+</div>
+<section class="panel ideal">
+<div><h2>为什么不完整的首格会影响下一格？</h2><p id="fraction"></p>
+<p>示意图按恒定到达速度推导。横轴为进入下一格后的真实进度，虚线为真实进度，绿色阶梯为 Eφ 估计。分母偏小时，估计进度会提前到达上限。</p>
+<p class="small" id="quant"></p>
+<p class="caption">理想曲线只说明计数偏差的来源。上面的冲突数均按原始时刻回溯，不由该曲线拟合。</p></div>
+<div><svg viewBox="0 0 480 226" id="model" class="plot" role="img" aria-label="理想等速条件下，下一刻度的估计进度与真实进度"></svg><p class="caption" style="text-align:center">下一格已过的时间比例</p></div>
+</section>
+<p class="foot">报告范围为合成偏斜长突发。原批和确认批用于追加分析，预留批用于这一追加检验。每个批次单独计算，时钟起点不增加重复次数。潜在分片重组冲突不代表真实重组失败。直接看粗时钟的 F、Fφ 与使用更细时钟的 D 同时列出。</p>
+</main>
+<script id="data" type="application/json">{"ratio":80,"hz":3,"batches":[{"name":"原批","rows":[{"i":8,"n":5242880,"phase":0.010754504445151383,"hits":[785323,666489,870472,668529,869164,670558],"byRank":[2029,0,0],"short":0,"pairs":130443,"missing":104,"uncertain":321},{"i":5,"n":5242880,"phase":0.01456959115842426,"hits":[786076,655431,830081,665901,829656,661816],"byRank":[-4059,-28,2],"short":0,"pairs":138119,"missing":51,"uncertain":322},{"i":15,"n":5242880,"phase":0.21622043716733672,"hits":[786759,712740,827000,745939,819946,746937],"byRank":[-49,682,365],"short":0,"pairs":6606,"missing":89,"uncertain":368},{"i":25,"n":5242880,"phase":0.2521610786824919,"hits":[786621,664457,840637,666875,829631,724158],"byRank":[-1,49825,7459],"short":0,"pairs":46212,"missing":105,"uncertain":329},{"i":18,"n":5242880,"phase":0.2552567463626211,"hits":[786657,685362,846626,679676,836388,728900],"byRank":[-50,45959,3315],"short":0,"pairs":46182,"missing":273,"uncertain":345},{"i":9,"n":5242880,"phase":0.25969201366142214,"hits":[784340,660966,832905,661012,819599,714215],"byRank":[-2015,47695,7523],"short":0,"pairs":53537,"missing":82,"uncertain":327},{"i":7,"n":5242880,"phase":0.27808323080332426,"hits":[786677,699209,869152,698343,854324,773150],"byRank":[66,47386,27355],"short":0,"pairs":-8642,"missing":85,"uncertain":348},{"i":29,"n":5242880,"phase":0.30109709718859584,"hits":[786208,659926,833468,661145,815692,712054],"byRank":[-2,47043,3868],"short":0,"pairs":52289,"missing":83,"uncertain":321},{"i":31,"n":5242880,"phase":0.3075690401307308,"hits":[784602,665226,841106,664389,825802,723757],"byRank":[10,48744,10614],"short":0,"pairs":47725,"missing":85,"uncertain":337},{"i":17,"n":5242880,"phase":0.3418896760116118,"hits":[786443,664966,838664,665203,818717,719669],"byRank":[6,44967,9493],"short":0,"pairs":45488,"missing":81,"uncertain":328},{"i":6,"n":5242880,"phase":0.35221641962060224,"hits":[785413,674231,858271,676716,839345,748548],"byRank":[-1,46244,25589],"short":0,"pairs":7133,"missing":104,"uncertain":332},{"i":19,"n":5242880,"phase":0.3782850591094986,"hits":[784557,660636,855291,669245,828215,728879],"byRank":[0,51262,8372],"short":0,"pairs":28711,"missing":101,"uncertain":337},{"i":11,"n":5242880,"phase":0.4212004862363694,"hits":[783620,665437,851342,666064,827886,722091],"byRank":[-323,43914,12436],"short":0,"pairs":51782,"missing":241,"uncertain":340},{"i":27,"n":5242880,"phase":0.4532458283961359,"hits":[785187,664628,856312,665662,828585,721932],"byRank":[-3,41180,15093],"short":0,"pairs":35877,"missing":75,"uncertain":331},{"i":24,"n":5242880,"phase":0.4622632810285547,"hits":[783458,664313,830476,667137,816540,732487],"byRank":[2037,51244,12069],"short":0,"pairs":18780,"missing":78,"uncertain":344},{"i":13,"n":5242880,"phase":0.4654578518711105,"hits":[777597,661715,828184,661850,806262,714218],"byRank":[22,42375,9971],"short":0,"pairs":40897,"missing":76,"uncertain":329},{"i":2,"n":5242880,"phase":0.4707150791706445,"hits":[784133,656695,836596,662070,811243,721355],"byRank":[24,46175,13086],"short":0,"pairs":41497,"missing":75,"uncertain":332},{"i":1,"n":5242880,"phase":0.48259254672621166,"hits":[784860,663011,832343,662469,804214,716384],"byRank":[-103,43901,10117],"short":0,"pairs":44737,"missing":75,"uncertain":332},{"i":30,"n":5242880,"phase":0.49073011823945256,"hits":[785174,656742,829648,659878,808917,715500],"byRank":[-5,44068,11559],"short":0,"pairs":45354,"missing":72,"uncertain":328},{"i":23,"n":5242880,"phase":0.5054786511550158,"hits":[784723,678832,841939,676899,818257,738260],"byRank":[0,45724,15637],"short":0,"pairs":61850,"missing":315,"uncertain":387},{"i":14,"n":5242880,"phase":0.5084221141536222,"hits":[784567,702655,862606,698737,842081,769270],"byRank":[3,45922,24608],"short":0,"pairs":-4505,"missing":286,"uncertain":373},{"i":12,"n":5242880,"phase":0.5177011686150793,"hits":[784843,657519,835948,659125,809666,714607],"byRank":[23,43713,11746],"short":0,"pairs":39747,"missing":100,"uncertain":328},{"i":16,"n":5242880,"phase":0.566710593506904,"hits":[782321,668335,849490,665837,826018,735573],"byRank":[-1987,53603,18120],"short":0,"pairs":21293,"missing":72,"uncertain":348},{"i":10,"n":5242880,"phase":0.6208015705051214,"hits":[784428,662458,830096,663027,808368,721299],"byRank":[-14,42582,15704],"short":0,"pairs":43116,"missing":68,"uncertain":338},{"i":28,"n":5242880,"phase":0.6505692756738701,"hits":[785384,662947,834105,664665,806185,727615],"byRank":[-45,44946,18049],"short":0,"pairs":23624,"missing":66,"uncertain":337},{"i":4,"n":5242880,"phase":0.6986390962250865,"hits":[782498,664619,838695,671161,829355,744378],"byRank":[-4042,52705,24554],"short":0,"pairs":3175,"missing":92,"uncertain":363},{"i":0,"n":5242880,"phase":0.8032587463750526,"hits":[785560,665607,838299,664122,821345,735870],"byRank":[-1,44290,27459],"short":0,"pairs":28118,"missing":61,"uncertain":353},{"i":21,"n":5242880,"phase":0.8153509008567579,"hits":[786299,664906,832922,664520,820497,734226],"byRank":[12,46357,23337],"short":0,"pairs":28793,"missing":60,"uncertain":349},{"i":20,"n":5242880,"phase":0.8252388886969054,"hits":[784036,663274,829744,667335,821904,741144],"byRank":[18,51407,22384],"short":0,"pairs":11051,"missing":55,"uncertain":359},{"i":22,"n":5242880,"phase":0.8410398589621249,"hits":[784878,663424,833575,663886,817705,739297],"byRank":[-11,48925,26497],"short":0,"pairs":34957,"missing":79,"uncertain":360},{"i":26,"n":5242880,"phase":0.8616410601878272,"hits":[785242,658305,827610,658842,819021,732832],"byRank":[2054,47714,24222],"short":0,"pairs":25478,"missing":55,"uncertain":349},{"i":3,"n":5242880,"phase":0.9334816194225134,"hits":[783753,648513,864261,658753,861246,752138],"byRank":[-1992,51478,43899],"short":0,"pairs":2028,"missing":77,"uncertain":373}]},{"name":"确认批","rows":[{"i":9,"n":5242880,"phase":0.007735519545265823,"hits":[786477,672174,843710,667857,843710,667870],"byRank":[18,0,-5],"short":0,"pairs":126893,"missing":52,"uncertain":319},{"i":6,"n":5242880,"phase":0.08651907719871912,"hits":[783938,691278,843313,687596,840528,740007],"byRank":[0,52338,73],"short":0,"pairs":-140539,"missing":322,"uncertain":380},{"i":5,"n":5242880,"phase":0.13887679574523476,"hits":[785206,654841,826848,658114,822434,708263],"byRank":[-3,50134,18],"short":0,"pairs":76156,"missing":103,"uncertain":322},{"i":29,"n":5242880,"phase":0.17390869840693557,"hits":[784062,709740,831045,742575,826355,744944],"byRank":[-38,201,2206],"short":0,"pairs":16188,"missing":113,"uncertain":365},{"i":8,"n":5242880,"phase":0.22902812898271893,"hits":[784426,668273,834552,666762,824522,722280],"byRank":[53,51381,4084],"short":0,"pairs":51532,"missing":85,"uncertain":329},{"i":0,"n":5242880,"phase":0.24215628831062383,"hits":[786986,662053,839267,662029,824254,713187],"byRank":[-2044,47586,5616],"short":0,"pairs":56549,"missing":110,"uncertain":321},{"i":15,"n":5242880,"phase":0.3429351810577082,"hits":[785923,667937,839981,668959,821997,724684],"byRank":[32,44730,10963],"short":0,"pairs":34833,"missing":81,"uncertain":332},{"i":25,"n":5242880,"phase":0.34792469758003497,"hits":[783952,674678,840896,671829,829166,738527],"byRank":[0,54037,12661],"short":0,"pairs":47392,"missing":298,"uncertain":373},{"i":30,"n":5242880,"phase":0.38225225626831666,"hits":[784504,654261,832732,659279,812124,710835],"byRank":[32,41875,9649],"short":0,"pairs":46406,"missing":105,"uncertain":326},{"i":11,"n":5242880,"phase":0.394018826036621,"hits":[786124,665034,857669,667563,835107,727008],"byRank":[-4,46542,12907],"short":0,"pairs":37642,"missing":104,"uncertain":339},{"i":20,"n":5242880,"phase":0.40318522654035305,"hits":[782983,715556,892541,721510,886719,806823],"byRank":[0,50350,34963],"short":0,"pairs":-66293,"missing":100,"uncertain":392},{"i":16,"n":5242880,"phase":0.4089287849109627,"hits":[784252,685907,873669,687489,858783,769190],"byRank":[-1978,53756,29923],"short":0,"pairs":-3825,"missing":117,"uncertain":366},{"i":14,"n":5242880,"phase":0.4090976890555304,"hits":[785602,663415,838797,663998,819621,725868],"byRank":[32,47582,14256],"short":0,"pairs":42124,"missing":80,"uncertain":336},{"i":2,"n":5242880,"phase":0.43055531563075555,"hits":[784929,664361,839793,663858,825985,730894],"byRank":[0,53936,13100],"short":0,"pairs":25949,"missing":76,"uncertain":342},{"i":3,"n":5242880,"phase":0.464891879083167,"hits":[782680,661033,822520,661979,800622,711552],"byRank":[-2039,41444,10168],"short":0,"pairs":52833,"missing":104,"uncertain":328},{"i":26,"n":5242880,"phase":0.4795754207343087,"hits":[784913,656869,825071,658153,802884,711994],"byRank":[32,45691,8118],"short":0,"pairs":46524,"missing":74,"uncertain":328},{"i":12,"n":5242880,"phase":0.49387043850395296,"hits":[785159,664173,832089,662961,811840,722152],"byRank":[24,45758,13409],"short":0,"pairs":37624,"missing":75,"uncertain":335},{"i":10,"n":5242880,"phase":0.5010187697171321,"hits":[782141,671246,830796,669347,810405,724941],"byRank":[-88,43958,11724],"short":0,"pairs":40544,"missing":201,"uncertain":351},{"i":23,"n":5242880,"phase":0.5626840061598691,"hits":[785962,676387,842365,674643,830197,745375],"byRank":[63,50971,19698],"short":0,"pairs":15724,"missing":72,"uncertain":356},{"i":31,"n":5242880,"phase":0.5808792312317376,"hits":[786333,665104,830849,665043,808824,726146],"byRank":[-13,46999,14117],"short":0,"pairs":31316,"missing":69,"uncertain":341},{"i":7,"n":5242880,"phase":0.6137388615473968,"hits":[784709,661674,830366,663523,808661,723048],"byRank":[2,42006,17517],"short":0,"pairs":35439,"missing":69,"uncertain":336},{"i":27,"n":5242880,"phase":0.6246083488835307,"hits":[784748,671579,829698,665410,807147,725915],"byRank":[10,44678,15817],"short":0,"pairs":47483,"missing":229,"uncertain":349},{"i":13,"n":5242880,"phase":0.6422014063006071,"hits":[786002,662528,831018,664463,811468,729554],"byRank":[-9,45632,19468],"short":0,"pairs":32232,"missing":70,"uncertain":348},{"i":22,"n":5242880,"phase":0.6894792248531658,"hits":[786384,664974,839267,663721,813530,723690],"byRank":[-2087,45752,16304],"short":0,"pairs":36965,"missing":80,"uncertain":341},{"i":21,"n":5242880,"phase":0.7916179375991033,"hits":[786559,658991,827824,664412,814597,727640],"byRank":[-4035,45426,21837],"short":0,"pairs":30540,"missing":84,"uncertain":342},{"i":18,"n":5242880,"phase":0.8226619393536593,"hits":[781992,672201,845918,668832,835514,741218],"byRank":[55,46365,25966],"short":0,"pairs":25192,"missing":116,"uncertain":365},{"i":19,"n":5242880,"phase":0.8325592265547669,"hits":[783806,658486,844937,660996,836345,740307],"byRank":[-12,47224,32099],"short":0,"pairs":9018,"missing":54,"uncertain":357},{"i":17,"n":5242880,"phase":0.8590979685749857,"hits":[785079,662064,829760,662999,818472,732616],"byRank":[-3983,49750,23850],"short":0,"pairs":30280,"missing":108,"uncertain":351},{"i":24,"n":5242880,"phase":0.8853995287313756,"hits":[785959,671395,837061,670652,829511,750675],"byRank":[32,53121,26870],"short":0,"pairs":-6087,"missing":56,"uncertain":367},{"i":4,"n":5242880,"phase":0.9086662627837404,"hits":[785478,698120,845653,740684,847615,782269],"byRank":[10,4998,36577],"short":0,"pairs":-51425,"missing":58,"uncertain":407},{"i":28,"n":5242880,"phase":0.9297249746316675,"hits":[785885,671986,830263,669938,829541,747548],"byRank":[0,53034,24576],"short":0,"pairs":47291,"missing":308,"uncertain":391},{"i":1,"n":5242880,"phase":0.9851238320174894,"hits":[784735,665669,827881,665766,831774,749968],"byRank":[-1868,56208,29862],"short":0,"pairs":5802,"missing":79,"uncertain":371}]},{"name":"预留批","rows":[{"i":14,"n":5242880,"phase":0.013268187511552045,"hits":[783270,721090,832652,752765,832630,752494],"byRank":[0,-134,-137],"short":0,"pairs":43104,"missing":321,"uncertain":415},{"i":17,"n":5242880,"phase":0.014188782486030803,"hits":[784430,694014,840782,734648,839054,734347],"byRank":[14,1382,-1697],"short":0,"pairs":47559,"missing":88,"uncertain":356},{"i":29,"n":5242880,"phase":0.018009884737404364,"hits":[785941,674214,851056,673861,847482,672981],"byRank":[-988,14,94],"short":0,"pairs":121741,"missing":78,"uncertain":325},{"i":0,"n":5242880,"phase":0.09419815983450505,"hits":[784382,677829,829978,673987,826364,704610],"byRank":[0,30618,5],"short":0,"pairs":118398,"missing":307,"uncertain":361},{"i":9,"n":5242880,"phase":0.12743151268590414,"hits":[785276,667793,837216,666529,832031,718652],"byRank":[-11,50253,1881],"short":0,"pairs":71899,"missing":91,"uncertain":333},{"i":13,"n":5242880,"phase":0.1572950557483172,"hits":[785249,669757,828876,669903,819955,720639],"byRank":[28,50661,47],"short":0,"pairs":64474,"missing":87,"uncertain":333},{"i":11,"n":5242880,"phase":0.2621384526469608,"hits":[785384,674839,839176,695014,836334,736112],"byRank":[-15,30093,11020],"short":0,"pairs":28647,"missing":83,"uncertain":345},{"i":21,"n":5242880,"phase":0.268346866156784,"hits":[784581,663835,840500,662320,825018,711840],"byRank":[2,45597,3921],"short":0,"pairs":55198,"missing":83,"uncertain":322},{"i":30,"n":5242880,"phase":0.3159012774384352,"hits":[784038,653911,826082,656490,808809,709957],"byRank":[-11,49440,4038],"short":0,"pairs":57221,"missing":106,"uncertain":323},{"i":23,"n":5242880,"phase":0.3229405393800976,"hits":[783713,663404,832999,661503,818040,713822],"byRank":[42,44696,7581],"short":0,"pairs":53393,"missing":119,"uncertain":338},{"i":8,"n":5242880,"phase":0.3450443786690033,"hits":[783289,678421,851073,675972,831242,744013],"byRank":[-4025,44966,27100],"short":0,"pairs":16862,"missing":108,"uncertain":333},{"i":26,"n":5242880,"phase":0.3484614977721434,"hits":[786495,827029,879264,847163,879264,846290],"byRank":[6,-397,-482],"short":0,"pairs":-115968,"missing":151,"uncertain":461},{"i":7,"n":5242880,"phase":0.37745969462172996,"hits":[786085,656307,841265,662611,824378,718832],"byRank":[-2035,44214,14042],"short":0,"pairs":18411,"missing":78,"uncertain":330},{"i":28,"n":5242880,"phase":0.3812209960747021,"hits":[784210,674664,849970,678266,836916,744938],"byRank":[2004,40655,24013],"short":0,"pairs":10401,"missing":78,"uncertain":338},{"i":6,"n":5242880,"phase":0.39822209542940895,"hits":[784938,676074,847641,725012,831316,736795],"byRank":[35,3747,8001],"short":0,"pairs":20408,"missing":81,"uncertain":350},{"i":25,"n":5242880,"phase":0.41988202332432567,"hits":[784205,670268,862008,667253,835489,724899],"byRank":[0,46228,11418],"short":0,"pairs":59244,"missing":299,"uncertain":362},{"i":10,"n":5242880,"phase":0.4340044214359711,"hits":[780343,655240,837168,658749,814810,718880],"byRank":[-629,46226,14534],"short":0,"pairs":31984,"missing":101,"uncertain":330},{"i":24,"n":5242880,"phase":0.4471636551077505,"hits":[786677,667048,835022,667110,811039,717798],"byRank":[-7,42840,7855],"short":0,"pairs":44090,"missing":108,"uncertain":333},{"i":2,"n":5242880,"phase":0.46406861363425767,"hits":[784558,666682,831113,665350,809499,724071],"byRank":[-1,48789,9933],"short":0,"pairs":39982,"missing":80,"uncertain":345},{"i":20,"n":5242880,"phase":0.4978001697257049,"hits":[784647,659109,866904,663651,838706,727848],"byRank":[-1992,43901,22288],"short":0,"pairs":28721,"missing":74,"uncertain":338},{"i":4,"n":5242880,"phase":0.5059214268296938,"hits":[784071,662463,841936,670665,826027,733817],"byRank":[-4033,51375,15810],"short":0,"pairs":20664,"missing":98,"uncertain":348},{"i":18,"n":5242880,"phase":0.5238681629436842,"hits":[787227,691719,904612,688857,876273,781679],"byRank":[16,46491,46315],"short":0,"pairs":-20786,"missing":76,"uncertain":367},{"i":12,"n":5242880,"phase":0.5464593849846026,"hits":[783279,663016,871919,661948,835603,733773],"byRank":[-19,44735,27109],"short":0,"pairs":28110,"missing":75,"uncertain":351},{"i":31,"n":5242880,"phase":0.5582692362561885,"hits":[783262,669456,835929,667790,814614,731634],"byRank":[-1949,50492,15301],"short":0,"pairs":35285,"missing":99,"uncertain":354},{"i":5,"n":5242880,"phase":0.5626721521002168,"hits":[785004,724645,828220,757865,814956,780670],"byRank":[18,4709,18078],"short":0,"pairs":-46797,"missing":69,"uncertain":401},{"i":3,"n":5242880,"phase":0.706503296846514,"hits":[785148,772821,828731,772821,820870,789205],"byRank":[0,0,16384],"short":0,"pairs":-375502,"missing":461,"uncertain":469},{"i":22,"n":5242880,"phase":0.7334434108358914,"hits":[776781,674425,830077,674721,827967,743249],"byRank":[-2010,50511,20027],"short":0,"pairs":6963,"missing":66,"uncertain":361},{"i":16,"n":5242880,"phase":0.8248364226908548,"hits":[784510,658148,830555,658996,821382,728748],"byRank":[-2054,45615,26191],"short":0,"pairs":35698,"missing":83,"uncertain":348},{"i":1,"n":5242880,"phase":0.8330429751839963,"hits":[785106,670984,837046,668943,819609,737836],"byRank":[0,48651,20242],"short":0,"pairs":64576,"missing":312,"uncertain":387},{"i":27,"n":5242880,"phase":0.8466648040862175,"hits":[785841,665866,828130,665860,817072,737580],"byRank":[-2,47177,24545],"short":0,"pairs":32793,"missing":87,"uncertain":356},{"i":19,"n":5242880,"phase":0.9447169677202846,"hits":[785515,674251,846446,672217,842170,752893],"byRank":[28,47745,32903],"short":0,"pairs":22762,"missing":223,"uncertain":377},{"i":15,"n":5242880,"phase":0.9778071789946198,"hits":[785115,662913,827442,662742,826656,745012],"byRank":[146,53861,28263],"short":0,"pairs":16931,"missing":54,"uncertain":369}]}]}</script>
+<script>
+"use strict";
+const data=JSON.parse(document.querySelector("#data").textContent);
+const el=id=>document.getElementById(id), fmt=x=>Math.abs(x).toLocaleString("en-US"), signed=x=>(x<0?"−":x>0?"+":"")+fmt(x);
+const rate=(x,p=4)=>x.toFixed(p)+"%";
+let batch=data.batches.length-1, index=0;
+const get=()=>data.batches[batch].rows;
+const text=(x,y,t,anchor="middle")=>'<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'">'+t+'</text>';
+const line=(x,y,X,Y,color="#d6e3ea",dash="")=>'<line x1="'+x+'" x2="'+X+'" y1="'+y+'" y2="'+Y+'" stroke="'+color+'" stroke-dasharray="'+dash+'"/>';
+const labels=["B 原分桶","D 细时钟","F 零相位","E 零相位","Fφ 同 B","Eφ 同 B"];
+function choose(i){
+ const rows=get();index=(i+rows.length)%rows.length;el("choice").selectedIndex=index;
+ const r=rows[index],h=r.hits,added=h[5]-h[3],phi=r.phase;
+ el("selection").textContent=data.batches[batch].name+" · 试次 "+r.i;
+ el("n").textContent=fmt(r.n)+" 包";
+ el("list").innerHTML=h.map((n,j)=>'<tr class="'+(j===5?"focus":"")+'"><td>'+labels[j]+'</td><td>'+rate(100*n/r.n)+'</td><td>'+(j===0?"—":signed(h[0]-n))+'</td></tr>').join("");
+ el("heading").textContent="Eφ 相比 E 的冲突包变化　"+signed(added);
+ el("rank").innerHTML="<tr>"+r.byRank.map(k=>'<td class="'+(k>0?"bad":"green")+'">'+signed(k)+'</td>').join("")+"</tr>";
+ el("evidence").textContent="Eφ 有 "+fmt(r.uncertain)+" 次开组无法凭粗时钟证明短间隔合格，其中 "+fmt(r.missing)+" 次所有组都无法证明。实际短间隔违规 "+fmt(r.short)+" 包。";
+ el("pairs").textContent="相较 B，Eφ 的同号对"+(r.pairs>0?"减少 "+fmt(r.pairs)+" 对":r.pairs<0?"增加 "+fmt(r.pairs)+" 对":"数量相同")+"。一个包有多个同号前驱时会贡献多对，但只计一个冲突包。";
+ el("fraction").textContent="本条路径初相位为 "+phi.toFixed(4)+"。首格只覆盖一个完整刻度的 "+rate(100*(1-phi),2)+"。若把这段包数当成整格的分母，就会高估下一格的进度。";
+ el("quant").textContent="每个粗刻度有 "+data.ratio+" 个内部年龄单位。在等速极限中，相对于同样量化的真实进度，下一格的平均高估为 "+(phi*(data.ratio-1)/2).toFixed(2)+" 个内部单位。";
+ const y=rows.map(t=>100*(t.hits[5]-t.hits[3])/t.n);
+ const lo=Math.floor(Math.min(0,...y)*2)/2,hi=Math.max(.5,Math.ceil(Math.max(...y)*2)/2);
+ const px=x=>51+468*x,py=y=>236-211*(y-lo)/(hi-lo);
+ let s="";
+ for(let a=lo;a<=hi;a+=.5){s+=line(51,py(a),519,py(a),a===0?"#476176":"#d6e3ea")+text(41,py(a)+5,a.toFixed(1),"end")}
+ for(const a of [0,.25,.5,.75,1])s+=text(px(a),263,a);
+ s+=line(px(phi),py(y[index]),px(phi),236,"#a6461c","4 4");
+ rows.forEach((z,j)=>{if(j!==index)s+='<circle class="dot" data-pos="'+j+'" r="6.5" cx="'+px(z.phase)+'" cy="'+py(y[j])+'"><title>试次 '+z.i+'　'+y[j].toFixed(4)+' 个百分点</title></circle>'});
+ s+='<circle class="dot active" r="9" data-pos="'+index+'" cx="'+px(phi)+'" cy="'+py(y[index])+'"/>';
+ el("dots").innerHTML=s;
+ let m="",xx=x=>62+393*x,yy=v=>189-167*v;
+ for(const x of [0,.25,.5,.75,1])m+=line(xx(0),yy(x),xx(1),yy(x))+text(xx(x),216,x)+text(52,yy(x)+5,x,"end");
+ let path="M "+xx(0)+" "+yy(0);
+ for(let k=1;k<data.ratio;k++)path+=" H "+xx(k/data.ratio*(1-phi))+" V "+yy(k/data.ratio);
+ path+=" H "+xx(1);
+ el("model").innerHTML=m+line(xx(0),yy(0),xx(1),yy(1),"#175f90","6 4")+'<path d="'+path+'" stroke="#007967" stroke-width="2.8" fill="none"/>';
+}
+function show(b){
+ batch=b; const rows=get();
+ [...el("tabs").children].forEach((t,i)=>t.setAttribute("aria-pressed",String(i===batch)));
+ el("choice").innerHTML=rows.map(r=>'<option>试次 '+r.i+' · '+r.phase.toFixed(4)+'</option>').join("");
+ el("means").innerHTML=[0,1,3,5].map(k=>'<div class="stat"><small>'+labels[k]+' · 本批均值</small><strong class="'+(k===5?"green":"")+'">'+rate(rows.reduce((v,r)=>v+r.hits[k]/r.n,0)*100/rows.length)+'</strong></div>').join("");
+ choose(Math.floor(rows.length/2))
+}
+data.batches.forEach((b,i)=>{const btn=document.createElement("button");btn.textContent=b.name;btn.onclick=()=>show(i);el("tabs").append(btn)});
+el("choice").onchange=e=>choose(e.target.selectedIndex);
+el("prev").onclick=()=>choose(index-1);el("next").onclick=()=>choose(index+1);
+el("dots").onclick=e=>{if(e.target.hasAttribute("data-pos"))choose(+e.target.getAttribute("data-pos"))};
+document.addEventListener("keydown",e=>{if(e.target.tagName!=="SELECT"&&["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();choose(index+(e.key==="ArrowLeft"?-1:1))}});
+show(batch);
+</script>
+</body>
+</html>
