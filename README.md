@@ -1,38 +1,51 @@
 # 突发与偏斜流量下的 IPv4 ID 分配机制
 
-**[一页摘要](reports/executive-summary.pdf)　·　[研究报告](reports/research-report.pdf)　·　[汇报幻灯片](reports/presentation.pdf)　·　[离线演示](demos/index.html)　·　[English](README.en.md)**
+[English](README.en.md)　·　[一页摘要](reports/summary/executive-summary.pdf)　·　[32 页研究报告](reports/paper/research-report.pdf)　·　[汇报演示稿](reports/presentation/presentation.pdf)　·　[补充材料](reports/supplementary/supplementary-material.pdf)
 
-IPv4 只有 65,536 个编号。一个热点在重组窗口内用完这些编号后，下一组该选谁？
+IPv4 的标识字段有 65,536 个可用值。持续突发时，一个热点在重组窗口结束前就可能用完这些编号。**如果必须复用，先选哪组编号？**
 
-在最终预留的 32 条偏斜长突发仿真路径上，按包序差选择复用组的 **Jφ** 把报文级潜在分片重组冲突率从 **14.97% 降至 12.70%**。原分桶 B 和 Jφ 使用相同的 16 KiB 分配表预算与时钟格界。每条路径平均少 118,819 个冲突包，主要来自第二热的目的。
+在最终预留的 32 条偏斜长突发仿真路径上，包序差复用调度 **PDRS（Jφ）** 将平均潜在冲突率从 **14.97% 降至 12.70%**。它与原分桶 B 使用相同的 16 KiB 分配表预算和相同时钟格界。每条路径平均少 118,819 个冲突包。
 
-![各方法的平均冲突率与配对差](figures/allocation.png)
+[![最终批配对比较](figures/allocation/F20_final_evaluation.png)](docs/allocation/evaluation.md)
 
-同路径配对差为 2.26628 个百分点，95% t 区间为 [2.11239, 2.42017]，相对降幅为 15.14%。前两名外的目的合计平均多约 7,500 个冲突包，单线程仿真耗时升至约 5.49 倍。粗时钟无法提供短间隔保证。研究未测量实际重组失败或部署收益。
+配对差为 2.26628 个百分点，95% t 区间为 [2.11239, 2.42017]，相对降幅 15.14%。主要收益来自第二热目的。其余 1,022 个目的合计平均多约 7,500 个冲突包，单线程仿真耗时增至约 5.49 倍。结果支持继续研究，尚不足以建议部署。
 
-## 三个问题
+## 三个研究问题
 
-|问题|关键证据|继续阅读|
+|问题|发现|证据|
 |---|---|---|
-|平均速率相同，什么使冲突增加？|均匀目的长突发中分桶未观测到冲突。换成 Zipf 后，原批为 14.96806%。即使逐目的独占顺序计数器，仍为 14.97872%。|[流量图](figures/traffic.pdf) · [容量表](results/traffic/capacity.csv) · [回放](figures/timing.pdf)|
-|预测分数降低代表什么？|固定换号保留逐包冲突标记。对换号后的序列，众数命中 27.17%，用最近两次增量则命中 88.98%。|[模型比较](figures/predictability.pdf) · [穷举反例](results/predictability/rules.csv)|
-|改变复用次序有用吗？|热点隔离和末值承接均未降低最终批均值。相同映射与排列下，Jφ 比固定轮转 R 少 2.62352 个百分点。|[配对结果](results/allocation/differences.csv) · [逐目的代价](figures/destinations.pdf)|
+|[流量何时使分桶承压？](docs/traffic/README.md)|最高速长突发下，均匀目的未观测到分桶冲突。Zipf 原批达到 14.96806%，给每个目的独占顺序计数器仍为 14.97872%。|[突发与偏斜](figures/traffic/F03_destination_skew.pdf) · [容量](docs/traffic/capacity-bound.md)|
+|[固定换号为什么改变预测？](docs/predictability/README.md)|固定换号保留每个冲突标记。重标后众数命中 27.17%，利用最近两次同键增量则达到 88.98%。|[模型对比](figures/predictability/F11_model_evaluation.pdf) · [穷举反例](docs/predictability/exhaustive-analysis.md)|
+|[改变复用次序能减少冲突吗？](docs/allocation/README.md)|热点隔离和末值承接未降低最终批均值。相同映射与排列下，PDRS 比固定轮转少 2.62352 个百分点。|[选组方法](docs/allocation/pdrs.md) · [逐目的代价](docs/allocation/destination-effects.md)|
 
-**读数约定**　对每个报文，若在 [t−T, t) 内存在同源、同目的、同协议且同 ID 的前驱，计为一个潜在冲突包。分母为整条路径的所有报文。预测命中率以测试半段合格增量为分母。原批用于解释机制，最终批单独比较。MAWI 仅提供时点和匿名通信类别。
+主指标以所有报文为分母。若在 [t−T, t) 内存在同源、同目的、同协议且同 ID 的前驱，当前包记一次。预测命中率仅以合格测试增量为分母。MAWI 只提供时点和匿名类别，ID 由仿真器生成。没有测量实际重组错误率或现实攻击成功率。
 
-## 从哪里开始
+## 阅读和查数
 
-- [中文正文](docs/study.md)解释三项研究、方法、反例与限制。[结果索引](results/README.md)给出筛选条件和分母，[来源清单](reproduction/provenance.csv)记录原始路径和提交。
-- 下载后直接打开 [demos/index.html](demos/index.html)，先看固定换号，再看最终批试次 10 为什么少了冲突包却增加了同号对。
-- [复现指南](reproduction/README.md)区分从已发布计数重算、重新生成合成路径和外部数据边界。全量重标查询与矩阵另见独立补充包。
+- [研究导航](docs/README.md)按主题组织正文、数学推导和实验协议。[术语表](docs/terminology.md)区分场景、模型、算法与原始字段。
+- [22 张图](figures/README.md)可直接浏览。下载后打开[离线交互页](visualization/interactive/index.html)，可逐条查看时钟影响、同号对与目的负担。
+- [187 条数值索引](reproduction/claims.md)连接原始行号、实际分母和来源。[21 个实验数据包](results/README.md)可按需解压。大型穷举矩阵和全量查询页另附补充 ZIP。
 
-在已有 uv 和 GNU Make 的环境中，以下命令安装项目依赖并从逐次计数重算核心表，无需下载流量。
+## 只运行实验
+
+在安装了 uv、GNU Make、C++17 编译器和 Python 开发头文件的 Linux 环境中运行。
 
 ```sh
 make setup
-make summarize
+make plan EXP=all
+make reproduce EXP=E20 TRIAL=0
 ```
 
-## 引用与范围
+省略 TRIAL 运行该项全部试次。[复现指南](reproduction/README.md)说明按研究问题运行、外部数据、成本与恢复方法。每次使用独立的 runs 目录。绘图、制表与报告生成由[独立工具](visualization/README.md)处理。
 
-[研究背景与数据来源](data/README.md) · [版本说明](CHANGELOG.md)。引用本地成果可注明《突发与偏斜流量下的 IPv4 ID 分配机制》，v1.0.0，2026，具体表名与批次。作者署名与对外许可待项目方确认。
+## 项目目录
+
+|阅读|计算|追溯|
+|---|---|---|
+|[研究正文](docs/study.md)|[算法与模型](src/README.md)|[结论索引](reproduction/claims.csv)|
+|[报告](reports/README.md)|[实验清单](experiments/README.md)|[结果来源](reproduction/provenance.csv)|
+|[图册](figures/README.md)|[参数](configs/README.md) · [输入](data/README.md)|[图源索引](reproduction/figure-index.csv)|
+
+[文献与数据](data/README.md) · [发布记录](CHANGELOG.md)。本地研究版 v1.1.0。署名与分发许可待项目方确定。
+
+[交付清单与针对性检查记录](reproduction/checklist.md)

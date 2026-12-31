@@ -35,3 +35,9 @@ make reproduce EXP=E20 TRIAL=0
 实验只写逐次记录、数组、有效配置与状态。绘图、汇总表、排版需要[单独调用](../visualization/README.md)。实验命令不启动网络下载。历史数据包还收录了未注册的扩展诊断、交叉核算及已发布统计分析，reproduce-all 的范围限于 21 项实验协议，不重建整份开发档案。
 
 [实验登记表](experiment-index.csv) · [算法表](algorithm-index.csv) · [图源](figure-index.csv) · [机读结论](claims.csv) · [来源与配置摘要](provenance.csv)
+
+## 按需取出表格
+
+只查看控制台中的最终批均值，可执行 `unzip -p results/allocation/E20_final_evaluation/data.zip distancefigures/differences.csv | grep '^last,'`。批次、字段和行号见[机读索引](claims.csv)。要取出独立补充包，在发布目录执行 `unzip -n IPID-v1.1.0-supplementary-data.zip -d permutation-data`，打开其中的 explore.html。无需重跑穷举。
+
+[交付范围与检查记录](checklist.md)
