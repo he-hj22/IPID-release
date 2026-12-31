@@ -1,0 +1,5 @@
+table,source,rows
+burst,results/exp3a/trials.csv,384
+skew,results/exp3b/trials.csv,192
+prediction,results_round3/20261226T020337Z-f342f2a-synthetic/trials.csv,512
+allocation,results_round5/20261226T094814Z-6bee4c0-fresh/trials.csv,160
