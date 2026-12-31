@@ -1,0 +1,4 @@
+*.pdf binary
+*.png binary
+AGENTS.md export-ignore
+HANDOFF.md export-ignore
