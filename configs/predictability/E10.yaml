@@ -1,0 +1,4 @@
+control_stream: 79
+control_events_per_half: 4092
+marginal_mass: 1.0
+context_mass: 32.0

@@ -1,23 +1,53 @@
-"""Offline prediction on paired original and bijectively relabeled S1 paths."""
+"""Offline categorical scores. The fitted tables never consume a test update."""
 
-import argparse
-import csv
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from math import isfinite
-from pathlib import Path
-from tempfile import mkdtemp
 from time import perf_counter
 
 import numpy as np
-import yaml
-
-from experiments.allocation import CONFIG, build, path, seed64
 
 K = 1 << 16
 MODELS = ("U", "Lag", "Add", "Joint")
 # 16 bits for y, 17 per lag including a missing sentinel.
 MASK = (K << 1) - 1
+
+
+def events(increments, pair, support=None):
+    """One word per packet. Only already completed pairs may enter its context."""
+    y = np.asarray(increments)
+    p = np.asarray(pair)
+    if (
+        y.ndim != 1
+        or p.shape != y.shape
+        or y.dtype.kind != "i"
+        or p.dtype.kind != "i"
+        or np.any((y < -1) | (y >= K))
+    ):
+        raise ValueError("invalid labels or predecessor array")
+    n = len(y)
+    cut = n // 2
+    if (
+        np.any((p >= 0) != (y >= 0))
+        or np.any(p >= np.arange(n))
+        or np.any((p[cut:] >= 0) & (p[cut:] < cut))
+    ):
+        raise ValueError("invalid, future or cross-half predecessor")
+    if support is not None:
+        support = np.asarray(support)
+        if (
+            support.dtype != bool
+            or support.shape != y.shape
+            or np.any(support & (y < 0))
+        ):
+            raise ValueError("support must be a subset of eligible pairs")
+        y = np.where(support, y, -1)
+    first = np.where(y >= 0, y[p.clip(min=0)], -1)
+    second = np.where(first >= 0, first[p.clip(min=0)], -1)
+    words = y.astype("i8")
+    words |= (first.astype("i8") + 1) << 16
+    words |= (second.astype("i8") + 1) << 33
+    return words
 
 
 @dataclass(frozen=True)
@@ -143,75 +173,3 @@ class Tables:
             "loss": fsum(bits) / test.n,
             "joint_seen_n": seen,
         }
-
-
-def half(keys, ids):
-    # Stable order preserves original packet order within each key. Each
-    # half starts with empty histories; the first symbol has no increment.
-    sort = np.argsort(keys, kind="stable")
-    k = keys[sort]
-    y = np.diff(ids[sort]).astype("i8")  # uint16 differences wrap before cast
-    y[k[1:] != k[:-1]] = -1
-    first = np.r_[-1, y[:-1]]
-    second = np.where(first >= 0, np.r_[-1, first[:-1]], -1)
-    return histogram(y | ((first + 1) << 16) | ((second + 1) << 33))
-
-
-def score(c, i):
-    times, keys, seed = path(c, i)
-    ids = build()(
-        times,
-        keys,
-        seed,
-        c["per_bucket_main_r"],
-        c["destinations"],
-        c["baseline_ticks_per_time"],
-    )[0]
-    cut = len(times) // 2
-    block = c["block_ids"]
-    rng = np.random.default_rng(seed64(c["seed"], c["relabel_stream"], seed))
-    perm = rng.permutation(block).astype("u2")
-    relabeled = (ids & (K - block)) | perm[ids & (block - 1)]
-    for arm, values in [("B", ids), ("L", relabeled)]:
-        train = half(keys[:cut], values[:cut])
-        table = Tables(train, c["marginal_mass"], c["context_mass"])
-        test = half(keys[cut:], values[cut:])
-        for model in MODELS:
-            result = table.evaluate(test, model)
-            if model == "U":
-                base = result["loss"]
-            yield dict(
-                case="S1",
-                trial=i,
-                seed=seed,
-                arm=arm,
-                model=model,
-                train_n=train.n,
-                test_n=test.n,
-                **result,
-                gain=base - result["loss"],
-            )
-
-
-def main():
-    c = yaml.safe_load(CONFIG.read_bytes())
-    c.update(yaml.safe_load(Path("configs/prediction.yaml").read_bytes()))
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--trial", choices=range(c["synthetic_trials"]), type=int, default=0
-    )
-    rows = list(score(c, parser.parse_args().trial))
-    Path("runs").mkdir(exist_ok=True)
-    out = Path(mkdtemp(dir="runs", prefix="prediction-"))
-    (out / "config.yaml").write_text(yaml.safe_dump(c))
-    with (out / "scores.csv").open("x", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
-    print(out)
-    for row in rows:
-        print(row["arm"], row["model"], row["hits"], row["test_n"], row["loss"])
-
-
-if __name__ == "__main__":
-    main()

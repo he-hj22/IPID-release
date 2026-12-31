@@ -1,0 +1,18 @@
+# Matched S1 and S2. Reuse the original synthetic stream.
+confirmation_stream: 32
+source_start: 0
+relabel_stream: 65
+marginal_mass: 1.0
+context_mass: 32.0
+permutation_stream: 80
+coupling_stream: 64
+hot_entries: 128
+ways: 4
+admission_denominator: 64
+idle_windows: 1
+trace_hz: 1000
+trace_t_reasm: 30
+trace_security_dt: 0.1
+prng_reserved_k: 8192
+span_s: 900
+blocks: 10

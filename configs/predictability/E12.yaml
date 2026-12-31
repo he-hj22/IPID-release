@@ -1,0 +1,10 @@
+confirmation_stream: 82
+source_start: 0
+relabel_stream: 65
+coupling_stream: 64
+hot_entries: 128
+ways: 4
+admission_denominator: 64
+idle_windows: 1
+marginal_mass: 1.0
+context_mass: 32.0
