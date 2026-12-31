@@ -1,29 +1,28 @@
 PY := .venv/bin/python
-TRIAL ?= 0
 export OPENBLAS_NUM_THREADS := 1
 export OMP_NUM_THREADS := 1
+export MKL_NUM_THREADS := 1
 export MPLBACKEND := Agg
-.PHONY: setup summarize traffic predictability allocation sample reproduce-core figures reports test
-.DEFAULT_GOAL := summarize
+GROUPS := baseline traffic predictability allocation core all
+EXP ?= core
+ARGS = $(if $(TRIAL),--trial $(TRIAL)) $(if $(TRACE),--trace "$(TRACE)") $(if $(DATA),--data "$(DATA)")
+.DEFAULT_GOAL := plan
+.PHONY: setup setup-presentation plan reproduce $(addprefix reproduce-,$(GROUPS)) figures tables reports test
 setup:
 	uv venv --allow-existing --python 3.13 .venv
-	uv pip sync --python $(PY) requirements.txt
-summarize:
-	$(PY) -m experiments.summarize
-traffic:
-	$(PY) -m experiments.traffic --trial $(TRIAL)
-predictability:
-	$(PY) -m experiments.predictability --trial $(TRIAL)
-allocation:
-	$(PY) -m experiments.allocation
-sample:
-	$(PY) -m experiments.allocation --trial $(TRIAL)
-reproduce-core:
-	$(MAKE) traffic
-	$(MAKE) predictability
-	$(MAKE) allocation
+	uv pip install --python $(PY) -r requirements.txt
+setup-presentation: setup
+	uv pip install --python $(PY) -r visualization/requirements.txt
+plan:
+	$(PY) -m experiments.runner $(EXP) $(ARGS) --plan
+reproduce:
+	$(PY) -m experiments.runner $(EXP) $(ARGS)
+$(addprefix reproduce-,$(GROUPS)):
+	$(PY) -m experiments.runner $(@:reproduce-%=%) $(ARGS)
 figures:
-	$(PY) scripts/figures.py
+	$(PY) visualization/render_figures.py
+tables:
+	$(PY) visualization/render_tables.py
 reports:
 	$(PY) scripts/reports.py
 test:
