@@ -1,51 +1,46 @@
-# 复现指南
+# 实验复现手册
 
-用 **E20 最终预留检验** 可以从一条模拟路径读懂项目首页的主结果。它用相同的报文时刻和目的序列比较 12 种分配方法，无需外部流量。下面先在偏斜目的场景 S1 中比较原分桶 B 和包序差复用调度 PDRS（原始字段 `Jphi`），再把比较扩展到 32 条路径。
+以 **E20** 为主线，说明环境配置、单 trial 执行、输出解析、历史结果核对与全量批处理流程。E20 采用纯合成流量，在相同的报文到达时刻与目的序列上配对比较 12 种 IPID 分配算法，不依赖外部 MAWI trace。以下步骤先在 Zipf 偏斜场景 `S1` 中核对 per-bucket baseline `B` 与 PDRS（`Jphi`）的单路径结果，再扩展至全部 32 条路径。
 
-只想查数，可以直接跳到[历史结果对照](#3-与历史结果对照)，或浏览[图册](../figures/README.md)和[结论索引](claims.md)。
+仅核查已发布数值时，可直接跳转至[第 3 节](#3-与历史结果核对)，或查阅[科研图册](../figures/README.md)与[数值声明](claims.md)。
 
-## 1. 解压源码并准备环境
+## 1. 环境准备
 
-建议使用 Linux x86-64、CPython 3.13 及匹配的开发头文件、GNU Make、g++ 11 或兼容的 C++17 编译器、uv 和 unzip。从存放发布包的目录执行前两行。已经克隆仓库的读者从项目根目录执行最后两行即可。
+支持环境：Linux x86-64、CPython 3.13 及开发头文件、GNU Make、`g++` 11 或兼容 C++17 编译器、`uv`、`unzip`。在仓库根目录执行：
 
 ```sh
-unzip -n IPID-v1.1.0-source.zip -d ipid-work
-cd ipid-work/IPID-v1.1.0
 make setup
 make plan EXP=all
 ```
 
-`make setup` 创建或复用项目内的 `.venv` 并安装计算依赖。计划命令只列出各实验的输入和试次数，不创建运行目录，也不要求回放缓存已经就绪。E20 对应一项合成实验，共 32 个试次。后面的命令均在含有 Makefile 的项目根目录运行。
+`make setup` 创建或复用 `.venv` 并安装依赖；`make plan` 列出各实验的输入依赖与 trial 数量，不创建运行目录，也不要求回放缓存就绪。E20 包含 32 个 trial。后续命令均在仓库根目录执行。
 
-## 2. 运行并读懂试次 0
+## 2. 运行 Trial 0 并解析输出
 
 ```sh
 make reproduce EXP=E20 TRIAL=0
 ```
 
-首次调用会编译仿真扩展。每个试次同时生成 S1（Zipf 偏斜）和 S2（均匀）两种场景，各有 5,242,880 个报文。若准备直接跑完 32 个试次，可使用[第 4 节](#4-复算完整的-e20)的完整命令，首条路径已经包含在内。
+首次运行自动编译 C++17 仿真扩展。单个 trial 同步生成 `S1`（Zipf 偏斜）与 `S2`（均匀分布）两个场景，每场景包含 5,242,880 个报文。若直接运行全部 32 个 trial，可执行[第 4 节](#4-运行完整的-32-路径-e20)的命令。
 
-运行器在终端打印本次输出目录。每次调用都新建目录，保留之前的记录。以下示例中的 `<运行标识>` 代表 UTC 时间和随机后缀。
+每次调用以 `<UTC时间>-<随机后缀>` 新建输出目录，不覆盖已有记录：
 
 ```text
-runs/E20_final_evaluation/<运行标识>/
+runs/E20_final_evaluation/<run_id>/
 ├── config.yaml
 ├── metadata.json
 └── trial-00/
     └── observations.jsonl
 ```
 
-`config.yaml` 保存[合并后的配置](../configs/README.md)。先执行下面的命令，再粘贴运行器打印的目录路径并按回车。
+`config.yaml` 保存合并后的[有效配置](../configs/README.md)。将终端打印的输出目录路径赋值给 `RUN` 并检查状态：
 
 ```sh
 read -r RUN
-```
-
-```sh
 cat "$RUN/metadata.json"
 ```
 
-当 `status` 为 `finished` 且 `completed` 包含 0 时，试次 0 已完成。在同一个终端运行下面的代码，读取两种方法的冲突包数和总报文数。
+确认 `status` 为 `"finished"` 且 `completed` 包含 `0` 后，读取 `S1` 场景下 `B` 与 `Jphi` 的冲突计数与潜在冲突率：
 
 ```sh
 .venv/bin/python - "$RUN" <<'PY'
@@ -62,37 +57,35 @@ with path.open() as f:
 PY
 ```
 
-每行 JSON 是一条原始记录。这个试次有 24 条 `allocation` 记录，每个场景各 12 条。另有 24 条 `prediction` 记录，分别对应两种场景中 B、J、Jphi 的四种预测模型。预测记录沿用相同的冲突包数，计算冲突率时只取前一类。
+`observations.jsonl` 每行是一条原始观测记录。单个 E20 trial 包含 24 条 `allocation` 记录（`S1` 与 `S2` 各 12 种算法）与 24 条 `prediction` 记录（两个场景下 `B`、`J`、`Jphi` 对应的 4 种预测模型）。计算潜在冲突率时仅筛选 `kind == "allocation"`，分子为 `collisions`，分母为总报文数 `n`。预测命中率为 `test_hits / test_n`，仅覆盖序列后半段合格增量位置。完整字段定义见[输出格式](output-format.md)与[最终检验协议](protocols/final-evaluation.md)。
 
-对给定报文，若在此前的左闭右开窗口 `[t−T, t)` 内已经出现过同源、同目的、同协议且编号相同的报文，当前包记一次。分子是 `collisions`，分母是全部报文数 `n`。同一包可以有多个前驱，因此 `pairs` 可能更大。预测命中率另取 `test_hits / test_n`，只用后半段的合格增量。详见[原始输出](output-format.md)和[最终检验协议](protocols/final-evaluation.md)。
+## 3. 与历史结果核对
 
-## 3. 与历史结果对照
-
-源码包附带各项实验的历史结果。无需先解压全部表格。以下命令从 [E20 数据包](../results/allocation/E20_final_evaluation/README.md)提取 `fresh/trials.csv` 的表头和两条对应记录。
+以下命令从 [E20 归档](../results/allocation/E20_final_evaluation/README.md) 流式提取 `fresh/trials.csv` 的表头与对应记录：
 
 ```sh
 unzip -p results/allocation/E20_final_evaluation/data.zip fresh/trials.csv |
   awk -F, 'NR == 1 || ($1 == "last" && $2 == "S1" && $3 == 0 && ($5 == "B" || $5 == "Jphi"))'
 ```
 
-按 `batch=last`、`case=S1`、`trial=0` 和 `arm` 配对。历史表直接给出比例 `conflict`，新记录用两个整数相除即可得到同一指标。
+按 `batch=last`、`case=S1`、`trial=0` 与 `arm` 匹配。历史 CSV 的 `conflict` 列对应新版 JSONL 的 `collisions / n`：
 
-| 分配方法 | 冲突包数 | 总报文数 | 潜在冲突率 |
+| `arm` | `collisions` | `n` | 潜在冲突率 |
 |---|---:|---:|---:|
-| B | 784,412 | 5,242,880 | 14.96147% |
-| Jphi | 649,835 | 5,242,880 | 12.39462% |
+| `B` | 784,412 | 5,242,880 | 14.96147% |
+| `Jphi` | 649,835 | 5,242,880 | 12.39462% |
 
-这条路径少了 134,577 个冲突包，下降 2.56685 个百分点。它对应确认流的源下标 64。首页给出的 2.26628 个百分点来自全部 32 条路径的平均差。复核时应比较相同试次和方法的字段值。C++ 随机分布的具体结果可能受标准库实现影响，原始 CSV 与新 JSONL 采用不同格式。
+该路径（stream 84 索引 64）上，PDRS 减少 134,577 个冲突报文，潜在冲突率下降 2.56685 个百分点。全部 32 条路径的配对均值为 2.26628 个百分点。
 
-## 4. 复算完整的 E20
+## 4. 运行完整的 32 路径 E20
 
-去掉 `TRIAL` 后，程序串行运行试次 0 至 31，对应确认流的源下标 64 至 95。建议使用命名 tmux 会话。长任务的资源占用和单试次恢复方法见[资源与恢复](resources.md)。
+省略 `TRIAL` 参数后，运行器串行执行 trial 0 至 31（stream 84 索引 64 至 95）。长耗时运行建议使用 `tmux` 会话；资源估算与断点恢复见[资源与恢复](resources.md)。
 
 ```sh
 make reproduce EXP=E20
 ```
 
-完整运行会打印一个新目录。重新执行 `read -r RUN`，粘贴这次的路径并回车。以下示例只读该目录，按试次计算 S1 中 B 与 PDRS 的差，最后对 32 个差值取均值。
+重新绑定 `RUN` 后计算全部 32 条路径的配对均值差：
 
 ```sh
 .venv/bin/python - "$RUN" <<'PY'
@@ -103,7 +96,7 @@ from statistics import mean
 root = Path(sys.argv[1])
 info = json.loads((root / "metadata.json").read_text())
 if info["status"] != "finished" or info["completed"] != list(range(32)):
-    raise SystemExit("请选择包含全部 32 个已完成试次的 E20 运行目录")
+    raise SystemExit("请选择包含全部 32 个已完成 trial 的 E20 运行目录")
 differences = []
 for trial in info["completed"]:
     with (root / f"trial-{trial:02d}" / "observations.jsonl").open() as f:
@@ -114,39 +107,35 @@ print(f"平均下降 {mean(differences):.5f} 个百分点")
 PY
 ```
 
-历史汇总可以直接在终端查看。
+历史汇总统计表可直接流式查看：
 
 ```sh
 unzip -p results/allocation/E20_final_evaluation/data.zip distancefigures/differences.csv | grep '^last,'
 ```
 
-其中 `conflict` 是各方法的平均比例，乘以 100 得到百分数。B 为 14.96588%，Jphi 为 12.69960%。Jphi 行的 `mean` 已用百分点表示，`lo` 和 `hi` 是同一单位的配对 95% t 区间端点。相对 B 的降幅为 15.14%。字段 `recovery` 使用 B 与逐键短保护下界的差距作分母，含义见[最终检验协议](protocols/final-evaluation.md)。这些量描述指定仿真中的潜在冲突，不能推断实际分片重组失败率。
+`conflict` 列为各算法平均潜在冲突比例（`B` 为 14.96588%，`Jphi` 为 12.69960%）。`Jphi` 行的 `mean`、`lo`、`hi` 以百分点给出配对均值差（2.26628）与 95% t-CI 端点，相对 `B` 降幅 15.14%。`recovery` 字段定义见[最终检验协议](protocols/final-evaluation.md)。
 
-## 5. 扩展到其他实验
+## 5. 其余实验入口
 
-[实验清单](../experiments/README.md)逐项链接协议、实现和结果。各实验直接读取配置、固定参考值或外部缓存，无需用另一个实验的汇总表作为输入。以下入口按需选用。
+各实验直接读取配置、参考值或本地缓存，不依赖其他实验的汇总表。常用入口如下：
 
 | 命令 | 范围 |
 |---|---|
-| `make reproduce EXP=E01` 或 `make reproduce-baseline` | 完整快照基线，使用发布的参考值 |
-| `make reproduce EXP=E12 TRIAL=5` | 一条指定路径的 40,320 种重标 |
-| `make reproduce EXP=E05 TRACE=data/processed/mawi/200701011400.npz` | 单片原时序与重抽时点对照 |
-| `make reproduce-traffic` | E02–E08，需准备三片外部流量 |
-| `make reproduce-predictability` | E09–E13 的合成与理论任务 |
-| `make reproduce-allocation` | E14–E21 的合成任务 |
-| `make reproduce-core` | 全部无需外部流量的实验，含完整穷举 |
-| `make reproduce-all` | 21 项登记实验及各自支持的日期回放 |
+| `make reproduce EXP=E01` 或 `make reproduce-baseline` | 泊松快照与解析基线对照 |
+| `make reproduce EXP=E12 TRIAL=5` | 单路径 40,320 种固定双射重标全量穷举 |
+| `make reproduce EXP=E05 TRACE=data/processed/mawi/200701011400.npz` | 单个 MAWI trace 切片的原始与重采样时间戳对照 |
+| `make reproduce-traffic` | E02–E08（需三段本地 MAWI trace 缓存） |
+| `make reproduce-predictability` | E09–E13 合成与信息论任务 |
+| `make reproduce-allocation` | E14–E21 调度、消融、预留检验与计时任务 |
+| `make reproduce-core` | 全部无需外部 MAWI 数据的核心实验 |
+| `make reproduce-all` | 全部 21 项登记实验及对应日期回放 |
 
-回放数据需按[数据准备指南](datasets.md)另行取得并处理。单项和主题命令默认运行必需回放的全部登记日期，可选回放仅运行合成部分。对支持回放的单项指定 `TRACE` 时只运行该片。用 `DATA` 指定其他缓存目录，例如 `make reproduce-all DATA=/path/to/mawi`。执行整组实验前，运行器检查本次所需的文件，缺失时提示路径。实验过程不下载数据，按编号串行执行，异常时停止并保留已有输出。
+MAWI 回放缓存按[外部数据准备](datasets.md)自行处理。单实验与主题命令默认运行必需回放的全部日期，可选回放默认仅运行合成负载；传入 `TRACE` 时仅执行指定切片，传入 `DATA=/path/to/mawi` 可指定缓存目录。运行器在启动前校验所需文件，按编号串行执行，遇异常即停止并保留已完成输出。
 
-只查看穷举结果时，可以在存放发布包的目录执行下列命令，然后打开 `permutation-data/explore.html`。
+浏览 E12 全量穷举结果可解压独立补充包后打开 `permutation-data/explore.html`：
 
 ```sh
 unzip -n IPID-v1.1.0-supplementary-data.zip -d permutation-data
 ```
 
-## 复现边界与索引
-
-运行器只写逐次记录、数组、配置和状态。[绘图、制表和排版](../visualization/README.md)需单独调用。历史数据包还收录扩展诊断、交叉核算和已发布的统计表，`reproduce-all` 的范围限于 21 项登记实验。[交付范围与检查记录](checklist.md)列出已做的针对性复算及尚未整组复跑的部分。
-
-[历史数据包](../results/README.md) · [实验登记表](experiment-index.csv) · [算法表](algorithm-index.csv) · [图源](figure-index.csv) · [机读结论](claims.csv) · [来源与配置摘要](provenance.csv)
+运行器仅写原始观测、配置与状态，[图表渲染、汇总制表与排版](../visualization/README.md)通过独立命令调用。各实验清单见[实验导航](../experiments/README.md)，抽样核验记录见[核验清单](checklist.md)。

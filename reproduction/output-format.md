@@ -1,8 +1,23 @@
-# 运行产物与统计口径
+# 运行产物格式与统计口径
 
-目录为 `runs/E编号_名称/UTC时间-随机后缀/trial-XX/`。上一级的 config.yaml 保存实际参数，metadata.json 保存版本、运行时间、试次计划和完成清单。只用已完成试次。JSONL 每行一个对象，NPZ 使用 `numpy.load(path, allow_pickle=False)`。种子按整数处理。
+## 目录结构
 
-- [E01–E08](protocols/traffic.md) 记录快照或连续流的分子分母、分块和负载。历史快照值与连续流不可相减。
-- [E09–E11](protocols/predictability.md) 记录模型、合格测试位置、命中和损失。[E12–E13](protocols/exhaustive.md) 保存逐排列的数组。重复抽取重标表不会放大独立路径数。
-- [E14–E19](protocols/scheduling.md) 使用 observations.jsonl 区分分配与间隔结果。[E20–E21](protocols/final-evaluation.md) 另有模型评分、目的明细和计时。只在相同 batch、case、trial 内配对。先求每路径的基线与方案之差，再计算路径均值及 t 区间。
-- 正式历史表中的列名与新记录的组织方式有差异。[结论编号](claims.md)指向历史结果，按指标和条件比对，不要求原始文件字节一致。
+单次执行产物写入 `runs/E<编号>_<名称>/<UTC时间>-<随机后缀>/`：
+
+- `config.yaml`：合并后的完整有效配置。
+- `metadata.json`：记录起止时间、计划执行的 trial 列表、`completed` 列表与 `status`。下游汇总仅读取 `completed` 中的已完成 trial。
+- `trial-XX/`：逐 trial 原始观测输出。文本记录为 JSONL（每行一个 JSON 对象），数组产物为 NPZ（读取时使用 `numpy.load(path, allow_pickle=False)`），随机种子按整数解析。
+
+## 各类实验输出内容
+
+| 实验范围 | 输出内容与统计约束 | 协议文档 |
+|---|---|---|
+| `E01`–`E08` | 泊松快照或连续到达流下的冲突分子分母、分块统计与负载参数。快照概率与连续流潜在冲突率口径不同，不可直接相减。 | [traffic.md](protocols/traffic.md) |
+| `E09`–`E11` | 预测模型名称、`test_n`、`test_hits` 与 log-loss。 | [predictability.md](protocols/predictability.md) |
+| `E12`–`E13` | 逐排列全量穷举或理论计算数组。在同一路径上重复抽取重标表不增加独立路径数。 | [exhaustive.md](protocols/exhaustive.md) |
+| `E14`–`E19` | `observations.jsonl` 区分分配观测与短间隔保护下界观测。 | [scheduling.md](protocols/scheduling.md) |
+| `E20`–`E21` | 包含分配观测、多模型预测评分、按目的地址拆分明细与单线程每包计时。 | [final-evaluation.md](protocols/final-evaluation.md) |
+
+## 配对统计规则
+
+算法比较必须在相同的 `(batch, case, trial)` 条件下配对：先计算每条路径的 `baseline - candidate` 差值，再对全部路径差值求均值与 95% t-CI。
