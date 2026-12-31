@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>起点只有 3 比特，为什么每步仍有损失？ · RQ2</title>
+<style>
+:root { color-scheme:light; --ink:#15364b; --teal:#00695d; --rust:#a3411a; --muted:#496376;
+ --line:#d6e1e3; --aqua:#d9f2ea; --peach:#ffe3cf; --paper:#fff; --ground:#f3f7f6; }
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.58 system-ui,"Noto Sans CJK SC","Droid Sans Fallback",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1080px,94vw);margin:30px auto 36px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(23px,3.2vw,34px);line-height:1.34;letter-spacing:.01em;margin:9px 0}
+h2{font-size:18px}
+small,aside,p{color:var(--muted)}
+small{font-size:13px}
+.tag{font-weight:700;font-size:13px;color:var(--teal);letter-spacing:.09em}
+button,select{font:inherit;color:inherit;background:white;border-radius:6px;border:1px solid #abc0c6;cursor:pointer}
+button:hover,select:hover{border-color:var(--teal)}
+button:focus-visible,select:focus-visible{outline:3px solid #bc5b18;outline-offset:1px}
+.controls{display:flex;align-items:flex-end;justify-content:space-between;gap:15px;flex-wrap:wrap;margin:24px 0 14px}
+label,.cap{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+select{padding:8px 12px;min-height:43px;width:100%;font-size:16px}
+#choose{display:flex;gap:5px;justify-content:space-between}
+#choose button{width:clamp(31px,4.6vw,46px);height:43px;font-size:17px;font-weight:600}
+#choose [aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+.layout{display:grid;grid-template-columns:1.21fr 1fr;gap:16px;align-items:stretch}
+article{background:white;border:1px solid var(--line);border-radius:12px;padding:22px;min-width:0}
+.headline{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px}
+#order{font-size:16px;color:var(--teal);font-weight:600;letter-spacing:.055em}
+#cycle{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:12px 0 8px}
+#cycle span{padding:5px 0;text-align:center;font-size:16px;border-bottom:2px solid #81b3b4;background:#f0f7f8;font-weight:600}
+#cycle span:last-child{border-color:var(--rust)}
+.legend,.row{display:grid;align-items:center;grid-template-columns:13% 1fr 15%;text-align:center}
+.legend{font-size:13px;color:var(--muted);margin:16px 0 6px}
+.row{width:100%;padding:4px 0;border:1px solid transparent;text-align:center;min-height:39px;margin:2px 0}
+.row[aria-pressed=true]{background:#e4f5ef;border-color:#9ccdc0}
+.row[aria-pressed=true] .next{background:var(--teal);color:white}
+.row[aria-pressed=true].alt .next{background:var(--rust)}
+.row .id{font-size:13px;color:var(--muted)}
+.word{display:flex;align-items:center;justify-content:center;gap:3px}
+.word span,.next{min-width:0;display:inline-block;font-size:15px;font-weight:600;line-height:25px;width:12%;max-width:35px;letter-spacing:-.018em}
+.next{width:auto;min-width:36px;justify-self:center;padding:0 4px;border-radius:5px;background:#edf2f5}
+.empty{font-size:13px;color:var(--muted)}
+#detail{font-size:14px;color:var(--ink);margin-top:12px;padding:12px 14px;background:#f5f8fa;border-radius:8px;min-height:72px}
+.hero{display:flex;align-items:baseline;gap:8px;margin:8px 0}
+#loss{font-weight:650;font-size:clamp(30px,4vw,39px);letter-spacing:-.025em;color:var(--rust)}
+.descr{font-size:14px}
+.chart{display:flex;align-items:end;gap:6px;border-bottom:1px solid var(--line);height:116px;margin-top:13px}
+.chart div{flex:1;min-width:0;display:grid;justify-items:center;align-content:end;gap:4px;height:100%}
+.chart b{font-size:11px;font-weight:500;color:var(--muted)}
+.chart i{display:block;width:68%;background:#a3c4c5;border-radius:4px 4px 0 0}
+.chart .mark i{background:var(--rust)}
+.chart .mark b{color:var(--rust);font-weight:700}
+.ticks{display:grid;grid-template-columns:repeat(8,1fr);text-align:center;font-size:12px;color:var(--muted);margin-top:4px}
+.explain{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.strip{display:flex;height:18px;background:#e3eaee;border-radius:4px;overflow:hidden;margin:14px 0 8px}
+#spent{background:var(--teal)}
+#current{background:var(--rust)}
+#parts{display:grid;grid-template-columns:1fr auto;row-gap:4px;font-size:14px;margin-bottom:10px}
+#parts span::before{content:"";display:inline-block;margin-right:8px;width:10px;height:10px;border-radius:2px;background:var(--teal)}
+#parts .now::before{background:var(--rust)}
+#parts .left::before{background:#cedce3}
+#remark{color:var(--ink);font-size:14px}
+aside{margin:17px 3px 0;font-size:14px}
+@media(max-width:880px){.layout{grid-template-columns:1fr}.controls>div{width:100%}#choose button{width:100%}main{max-width:640px}.controls{margin-top:16px}.row{min-height:42px}}
+@media(max-width:500px){article{padding:15px 12px}main{margin-top:18px}h2{font-size:16px}body{font-size:15px}.word{gap:1px}.word span,.next{font-size:13px;width:14%;letter-spacing:-.04em}.next{width:auto;min-width:30px}.chart{gap:2px}.chart b{font-size:10px}#order{font-size:14px}.row{margin:1px 0}#cycle span{font-size:14px}.legend{font-size:12px}.hero{flex-wrap:wrap}#detail{padding:10px}}
+@media print{main{width:100%;margin:0}article{break-inside:avoid}.layout{grid-template-columns:1fr 1fr}*{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main>
+<div class="tag">RQ2　/　理想循环　·　八个起点等可能</div>
+<h1>起点只有 3 比特，为什么每步仍有损失？</h1>
+<p>原序列每步前进一格，每一块都按同一张表换号。试着多保留一步历史，看看哪些起点还会给出不同的后继。</p>
+<section class="controls" aria-label="例子和历史长度">
+<div><label for="examples">块内顺序</label><select id="examples"></select></div>
+<div><div class="cap" id="memTitle">保留几个历史增量</div><div id="choose" role="group" aria-labelledby="memTitle"></div></div>
+</section>
+<div class="layout">
+<article>
+<div class="headline"><h2>一个循环</h2><span id="order"></span></div>
+<div id="cycle" aria-label="连续八步的增量"></div>
+<small>末项跨到下一块。点选下方任一行，查看历史相同的起点。</small>
+<div class="legend"><span>起点</span><span>已看到的增量</span><span>后继</span></div>
+<div id="words" role="group" aria-label="点一个起点，查看历史相同的行"></div>
+<div id="detail" aria-live="polite"></div>
+</article>
+<article>
+<h2>每次只保留这段历史</h2>
+<div class="hero" aria-live="polite"><span id="loss"></span><span>比特 / 步</span></div>
+<p class="descr" id="answer"></p>
+<div class="chart" id="chart" role="img"></div>
+<div class="ticks" id="ticks"></div>
+<small>横轴为历史长度，柱高按当前顺序的最大值缩放。</small>
+<div class="explain">
+<h2>从起点开始一直记住</h2>
+<div class="strip" aria-hidden="true"><div id="spent"></div><div id="current"></div></div>
+<div id="parts"><span>此前已知道</span><b id="seen"></b><span class="now">这一步新增</span><b id="extra"></b><span class="left">关于起点仍未知</span><b id="rest"></b></div>
+<p id="remark"></p>
+</div>
+</article>
+</div>
+<aside>这里给定固定重标表，按八个起点直接计数。条件熵等于已知分布时最小的平均对数损失。实际 S2 还包含共享、时钟和有限训练。示例不计算实测成绩。</aside>
+<noscript>请在本地浏览器启用 JavaScript 查看理想周期。</noscript>
+</main>
+<script>
+"use strict";
+const examples=[
+  ["倒序 · 需要七步",[7,6,5,4,3,2,1,0]],
+  ["编号 724 · 两步就够",[0,2,1,3,4,7,5,6]],
+  ["编号 24,700 · 两步还有歧义",[4,7,1,6,0,5,2,3]],
+  ["编号 9 · 两步能判对六个起点",[0,1,2,3,5,6,7,4]],
+  ["交替 · 只需辨认两种起点",[1,0,3,2,5,4,7,6]],
+  ["恒等 · 不需要历史",[0,1,2,3,4,5,6,7]]
+];
+const el=id=>document.getElementById(id);
+const signed=x=>x<0?"−"+(-x):"+"+x;
+const label=x=>x.toFixed(5);
+const bits=x=>label(x)+" 比特";
+const count=items=>{const m=new Map();for(const x of items)m.set(x,(m.get(x)||0)+1);return m};
+const H=items=>{let v=0;for(const n of count(items).values())v+=n/items.length*Math.log2(items.length/n);return v};
+function analyze(order){
+ const b=order.length;
+ const steps=order.map((x,i)=>order[(i+1)%b]-x+(i===b-1?b:0));
+ const cases=steps.map((_,h)=>{
+  const rows=steps.map((_,s)=>{
+   const word=Array.from({length:h},(_,i)=>steps[(s+i)%b]);
+   return {s,word,key:word.join(","),next:steps[(s+h)%b]};
+  });
+  const groups=new Map();
+  for(const row of rows){
+   if(!groups.has(row.key))groups.set(row.key,[]);
+   groups.get(row.key).push(row.next);
+  }
+  let correct=0,loss=0;
+  for(const group of groups.values()){
+    correct+=Math.max(...count(group).values());
+    loss+=group.length/b*H(group);
+  }
+  return {rows,groups,correct,loss,seen:H(rows.map(r=>r.key))};
+ });
+ return {steps,cases,b,first:cases.findIndex(d=>d.correct===b)};
+}
+let h=2, selected=0, current;
+function showGroup(s){
+ const {rows,groups}=current.cases[h],focus=rows[s];
+ const group=groups.get(focus.key);
+ selected=s;
+ const parts=[...count(group).entries()].sort((a,b)=>b[1]-a[1]||a[0]-b[0]);
+ rows.forEach((r,i)=>{
+   const button=el("words").children[i];
+   const same=r.key===focus.key;
+   button.setAttribute("aria-pressed",same);
+   button.classList.toggle("alt",same&&r.next!==parts[0][0]);
+ });
+ const choices=parts.map(([x,n])=>signed(x)+" 出现 "+n+" 次").join("，");
+ el("detail").textContent="选中同一段历史的 "+group.length+" 行。"+choices+"。这组对平均损失贡献 "+label(group.length/current.b*H(group))+" 比特。";
+}
+function draw(reset){
+ const {b,cases,first}=current,d=cases[h];
+ for(const [i,button] of [...el("choose").children].entries())button.setAttribute("aria-pressed",i===h);
+ el("words").replaceChildren();
+ for(const {s,word,next} of d.rows){
+   const button=document.createElement("button");
+   button.className="row";
+   const middle=word.length?word.map(x=>"<span>"+signed(x)+"</span>").join(""):'<small class="empty">无历史</small>';
+   button.innerHTML='<span class="id">'+s+'</span><span class="word">'+middle+'</span><span class="next">'+signed(next)+'</span>';
+   button.setAttribute("aria-label","起点 "+s+"，历史 "+(word.map(signed).join("，")||"空")+"，后继 "+signed(next));
+   button.onclick=()=>showGroup(s);
+   el("words").append(button);
+ }
+ if(reset){
+   const ambiguous=d.rows.find(r=>new Set(d.groups.get(r.key)).size>1);
+   selected=ambiguous?ambiguous.s:0;
+ }
+ showGroup(selected);
+ el("loss").textContent=label(d.loss);
+ const result=(h?"只看最近 "+h+" 项":"不看历史")+"，八个起点最多判对 "+d.correct+" 个。";
+ el("answer").textContent=result+(first?"至少保留 "+first+" 项，才可确定所有后继。":"每一步都一样，无须记忆。");
+ const max=Math.max(...cases.map(v=>v.loss))||1;
+ el("chart").innerHTML=cases.map((c,i)=>'<div class="'+(h===i?"mark":"")+'"><b>'+(c.loss?c.loss.toFixed(2):"0")+'</b><i style="height:'+Math.round(84*c.loss/max)+'px"></i></div>').join("");
+ el("chart").setAttribute("aria-label",cases.map((c,i)=>i+" 步 "+bits(c.loss)).join("，"));
+ const total=Math.log2(b), info=cases[b-1].seen+cases[b-1].loss;
+ el("spent").style.width=100*d.seen/total+"%";
+ el("current").style.width=100*d.loss/total+"%";
+ el("seen").textContent=bits(d.seen);
+ el("extra").textContent=bits(d.loss);
+ el("rest").textContent=bits(Math.max(0,total-d.seen-d.loss));
+ el("remark").textContent="整个循环最多透露 "+Number(info.toFixed(5))+" 比特。"+(info<total?"有些起点产生完全一样的序列，始终无法分开。":"记住前 "+first+" 项后，继续观察不会再带来新信息。");
+}
+function choose(){
+ const order=examples[el("examples").selectedIndex][1];
+ current=analyze(order);
+ el("order").textContent=order.join("  ");
+ el("cycle").innerHTML=current.steps.map(x=>"<span>"+signed(x)+"</span>").join("");
+ draw(true);
+}
+examples.forEach(([name],i)=>el("examples").add(new Option(name,String(i))));
+examples[0][1].forEach((_,i)=>{
+ const button=document.createElement("button");button.textContent=i;
+ button.onclick=()=>{h=i;draw(true)};el("choose").append(button);
+ const tick=document.createElement("span");tick.textContent=i;el("ticks").append(tick);
+});
+el("examples").onchange=choose;
+choose();
+</script>
+</body>
+</html>
