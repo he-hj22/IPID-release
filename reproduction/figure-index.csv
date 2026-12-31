@@ -19,5 +19,5 @@ F17,E17,短保护与活跃期拼接的代价,figures/allocation/F17_spacing.pdf,
 F18,E18,不同格界下的调度表现,figures/allocation/F18_clock.pdf,figures/allocation/F18_clock.png,E20,distancefigures/differences,docs/allocation/clock-estimation.md
 F19,E19,包序差调度在前三批路径的表现,figures/allocation/F19_pdrs.pdf,figures/allocation/F19_pdrs.png,E20,distancefigures/differences,docs/allocation/pdrs.md
 F20,E20,最终预留批的配对改善,figures/allocation/F20_final_evaluation.pdf,figures/allocation/F20_final_evaluation.png,E20,distancefigures/differences,docs/allocation/evaluation.md
-F21,E21,两个热点与其余目的的负担,figures/allocation/F21_tradeoffs.pdf,figures/allocation/F21_tradeoffs.png,E21,keyeffects/paths,docs/allocation/performance.md
+F21,E21,两个热点与其余目的的负担,figures/allocation/F21_tradeoffs.pdf,figures/allocation/F21_tradeoffs.png,E21,keyeffects/paths,docs/allocation/destination-effects.md
 F22,E21,单线程仿真每包分配时间,figures/allocation/F22_performance.pdf,figures/allocation/F22_performance.png,E21,distancesummary/timing,docs/allocation/performance.md

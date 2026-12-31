@@ -1,0 +1,26 @@
+code,display,english,scope,historical
+GI,全局递增,Global Increment,E01–E06,global_inc
+B,分桶计数器,Per-Bucket,E01–E21,linux_per_bucket
+Q,随机保留队列,PRNG Queue,E01–E06 / E16 / E20,prng_queue
+L,固定双射重标,Fixed Relabeling,E09–E13 / E15,L
+P,热点隔离,Hotspot Isolation,E09–E16 / E20,hot_blocks
+C,末值承接,Hotspot Isolation with Handoff,E11 / E14–E16 / E20,C
+M,配对重映射,Matched Remapping,E15,M
+T,仅缩减尾桶,Tail Only,E15,T
+I,继承状态并隔离,Isolation with State Inheritance,E15,I
+S,独占顺序,Sequential Hotspot,E15,S
+H,随机起点,Random Hotspot Start,E15,R
+R,分组轮转,Round-Robin Reuse,E16 / E20–E21,R
+D,细时钟调度,Fine-Clock Scheduling,E16 / E18 / E20–E21,D
+G,短保护目标,Short-Target Scheduling,E16,G
+Bf,细时钟分桶,Fine-Clock Per-Bucket,E16,Bf
+F,粗时钟调度,Coarse-Clock Scheduling,E16 / E18 / E20,F
+Fphi,同格界粗时钟,Aligned Coarse-Clock Scheduling,E18 / E20,Fphi
+E,格内进度估计,Rate-Based Estimation,E18 / E20–E21,E
+Ephi,同格界进度估计,Aligned Rate-Based Estimation,E18 / E20–E21,Ephi
+J,零相位包序差,Zero-Phase Packet Distance,E19–E21,J
+Jphi,包序差复用调度,Packet-Distance Reuse Scheduling (PDRS),E19–E21,Jφ
+U,无条件分布,Unconditional,预测模型,U
+Lag,单步历史,One Lag,预测模型,Lag
+Add,双滞后加性,Additive,预测模型,Add
+Joint,两步联合,Joint,预测模型,Joint

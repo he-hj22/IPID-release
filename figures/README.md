@@ -121,7 +121,7 @@ S1 上 T 到 I 使众数命中率升高 3.131 个百分点，H 到 P 则降低 5
 
 潜在冲突率从 14.96588% 降至 12.69960%。32 条路径均下降，平均每条少 118,819 个冲突包。配对差 2.26628 个百分点，95% t 区间为 [2.11239, 2.42017]。
 
-## [F21　两个热点与其余目的的负担](../docs/allocation/performance.md)
+## [F21　两个热点与其余目的的负担](../docs/allocation/destination-effects.md)
 
 [![两个热点与其余目的的负担](../figures/allocation/F21_tradeoffs.png)](../figures/allocation/F21_tradeoffs.pdf)
 

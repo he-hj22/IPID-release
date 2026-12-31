@@ -1,5 +1,6 @@
 # 核心结论索引
 每项编号指向一条观测或区间端点。[机器索引](claims.csv)记录完整筛选条件、含表头的行号、换算、提交与配置。数值沿用原表单位换算。冲突率按全部报文，预测命中率按合格测试对。合成均值以路径为单位，穷举不增加独立样本。
+机器索引中 scope_fields 与 uncertainty_fields 保留原始表的单位，后者只在原字段有直接对应区间时填写。乘数用于展示值，分组图号仅指相关章节。configuration 是发布版配置入口，历史配置指纹及提交见 config_sha256 和 revision。
 
 ## E01　泊松快照与基线
 [原表压缩包](../results/baseline/E01_poisson/data.zip) · [实验说明](../experiments/baseline/E01_poisson/README.md)

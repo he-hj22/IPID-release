@@ -1,15 +1,3 @@
-# 在一条原始偏斜路径上重建增量评分
+# 可预测性复现
 
-使用与[分配实验](allocation.md)相同的环境。运行以下命令，在 `runs/prediction-*/` 生成合并配置和八行 `scores.csv`。每次指定一个路径编号（0 至 31，默认 0）。
-
-```sh
-OPENBLAS_NUM_THREADS=1 .venv/bin/python -m experiments.predictability --trial 0
-```
-
-[预测配置](../configs/prediction.yaml)覆盖[共同配置](../configs/experiment.yaml)中的流编号和索引起点，使用原始 S1 样本。最终分配检验另用预留样本。B 从仿真器取出原分桶的模拟编号，L 在每个八号块上重复使用同一张随机双射表。这样的重标保留了所有同号关系。
-
-按原始报文顺序切为两半，各半内按键稳定排序并计算相邻编号的 16 位模差。U 对训练计数加入总质量为 1 的均匀先验。Lag 按最近一次增量分组，Add 将最近一次与倒数第二次各自的条件概率等权平均，Joint 在两次增量的联合分组中向 Add 回退。单项条件分布向 U 回退，各次平滑采用 32 个伪观测。缺少历史时沿同一路径回退，最高概率并列取最小增量。所有模型均在前半段拟合，在相同的后半段位置计分。
-
-首条路径的共同测试分母为 2,620,416。L 的 U 和 Joint 分别命中 617,562 和 2,402,928 次。表中 loss 为每个合格增量的平均对数损失（比特），gain 为同一路径同一方案的 U 损失减模型损失。单条路径不能代表 32 次均值。
-
-原表位于开发基线 `67053a5` 的 `results_round3/20261226T020337Z-f342f2a-synthetic/trials.csv`，筛选 case=S1、order=original、trial=0、arm 为 B 或 L。发布版沿用原概率表拟合与评分逻辑，改用半段内稳定排序生成历史。
+[固定换号与模型评价 E09–E11](protocols/predictability.md) · [全量重标与熵界 E12–E13](protocols/exhaustive.md) · [预测理论](../docs/appendix/prediction.md)

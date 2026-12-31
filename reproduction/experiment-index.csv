@@ -19,4 +19,4 @@ E17,RQ3,短间隔保护,experiments.allocation.E17_spacing.run,configs/allocatio
 E18,RQ3,粗时钟估计,experiments.allocation.E18_clock.run,configs/allocation/E18.yaml,synthetic_trials,optional,docs/allocation/clock-estimation.md,results/allocation/E18_clock/data.zip
 E19,RQ3,包序差复用调度,experiments.allocation.E19_pdrs.run,configs/allocation/E19.yaml,synthetic_trials,optional,docs/allocation/pdrs.md,results/allocation/E19_pdrs/data.zip
 E20,RQ3,最终预留检验,experiments.allocation.E20_final_evaluation.run,configs/allocation/E20.yaml,synthetic_trials,none,docs/allocation/evaluation.md,results/allocation/E20_final_evaluation/data.zip
-E21,RQ3,分目的代价与计时,experiments.allocation.E21_tradeoffs.run,configs/allocation/E21.yaml,synthetic_trials,none,docs/allocation/performance.md,results/allocation/E21_tradeoffs/data.zip
+E21,RQ3,分目的代价与计时,experiments.allocation.E21_tradeoffs.run,configs/allocation/E21.yaml,synthetic_trials,none,docs/allocation/destination-effects.md,results/allocation/E21_tradeoffs/data.zip
